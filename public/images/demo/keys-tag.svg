@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <rect width="640" height="400" fill="#FEF3C7"/>
+  <circle cx="250" cy="165" r="42" stroke="#475569" stroke-width="10"/>
+  <path d="M278 195l85 85m-22-22l18-18m-34 2l18-18" stroke="#D97706" stroke-width="12" stroke-linecap="round"/>
+  <rect x="330" y="108" width="135" height="68" rx="14" fill="#DC2626"/>
+  <circle cx="352" cy="142" r="8" fill="#FEF2F2"/>
+  <rect x="372" y="132" width="72" height="20" rx="5" fill="#FEE2E2"/>
+  <text x="320" y="348" text-anchor="middle" fill="#78350F" font-family="sans-serif" font-size="18" font-weight="600">Keys with Red Hostel Tag</text>
+</svg>
