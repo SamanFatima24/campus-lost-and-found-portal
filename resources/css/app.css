@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../js/**/*.js';
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-campus-page: #f8f7f4;
+    --color-campus-surface: #ffffff;
+    --color-campus-border: #e5e2dc;
+
+    --color-smiu-maroon-50: #fdf3f2;
+    --color-smiu-maroon-100: #f8e7e5;
+    --color-smiu-maroon-200: #ebcbc8;
+    --color-smiu-maroon-300: #d9a6a1;
+    --color-smiu-maroon-400: #b96360;
+    --color-smiu-maroon-500: #8f282b;
+    --color-smiu-maroon-600: #7b1113;
+    --color-smiu-maroon-700: #7b1113;
+    --color-smiu-maroon-800: #5c0d0f;
+    --color-smiu-maroon-900: #43090b;
+    --color-smiu-maroon-950: #2d0607;
+
+    --color-heritage-green-50: #eff6f0;
+    --color-heritage-green-100: #deeadf;
+    --color-heritage-green-200: #bbd4be;
+    --color-heritage-green-300: #8fb596;
+    --color-heritage-green-400: #5e8b68;
+    --color-heritage-green-500: #357347;
+    --color-heritage-green-600: #2e6b3e;
+    --color-heritage-green-700: #1b4d2e;
+    --color-heritage-green-800: #153e25;
+    --color-heritage-green-900: #10301c;
+    --color-heritage-green-950: #092012;
+
+    --color-campus-50: #fdf3f2;
+    --color-campus-100: #f8e7e5;
+    --color-campus-200: #ebcbc8;
+    --color-campus-500: #8f282b;
+    --color-campus-600: #7b1113;
+    --color-campus-700: #7b1113;
+    --color-campus-900: #43090b;
+    --color-campus-950: #2d0607;
+
+    --color-slate-50: #f8f7f4;
+    --color-slate-100: #f2f0ea;
+    --color-slate-200: #e5e2dc;
+    --color-slate-300: #d3d0c8;
+    --color-slate-400: #9ca3af;
+    --color-slate-500: #6b7280;
+    --color-slate-600: #6b7280;
+    --color-slate-700: #4b5563;
+    --color-slate-800: #374151;
+    --color-slate-900: #1f2937;
+    --color-slate-950: #111827;
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    body {
+        @apply bg-campus-page text-slate-900 antialiased selection:bg-smiu-maroon-100 selection:text-smiu-maroon-900;
+    }
+}
+
+@layer components {
+    .btn-primary {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg bg-smiu-maroon-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-smiu-maroon-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-smiu-maroon-600 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-secondary {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg border border-campus-border bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-smiu-maroon-600 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-danger {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .btn-success {
+        @apply inline-flex items-center justify-center gap-2 rounded-lg bg-heritage-green-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-heritage-green-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-heritage-green-600 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .form-label {
+        @apply mb-1.5 block text-sm font-medium text-slate-700;
+    }
+
+    .form-input {
+        @apply block w-full rounded-lg border border-campus-border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs transition focus:border-smiu-maroon-600 focus:ring-2 focus:ring-smiu-maroon-600/15 focus:outline-none;
+    }
+
+    .form-select {
+        @apply block w-full rounded-lg border border-campus-border bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-2xs transition focus:border-smiu-maroon-600 focus:ring-2 focus:ring-smiu-maroon-600/15 focus:outline-none;
+    }
+
+    .card {
+        @apply rounded-xl border border-campus-border bg-white shadow-sm;
+    }
+}
