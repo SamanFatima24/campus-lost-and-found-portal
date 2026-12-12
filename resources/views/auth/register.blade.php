@@ -9,45 +9,50 @@
             <p class="mt-1.5 text-sm text-slate-600">Register with your student or staff details to report items and claim belongings.</p>
         </div>
 
-        <form action="#" method="POST" data-preview-form data-preview-message="Registration form submitted (frontend preview mode)." class="mt-6 space-y-4">
+        <form action="{{ route('register.store') }}" method="POST" class="mt-6 space-y-4">
             @csrf
 
             <div>
                 <label for="reg-name" class="form-label">Full Name</label>
-                <input id="reg-name" type="text" name="name" value="{{ old('name') }}" required placeholder="e.g. Saman Fatima" class="form-input">
+                <input id="reg-name" type="text" name="name" value="{{ old('name') }}" required placeholder="e.g. Saman Fatima" class="form-input @error('name') border-rose-500 @enderror">
+                @error('name')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label for="reg-campus-id" class="form-label">Student / Staff ID</label>
-                    <input id="reg-campus-id" type="text" name="campus_id" value="{{ old('campus_id') }}" required placeholder="e.g. CS-2026-0419" class="form-input">
+                    <input id="reg-campus-id" type="text" name="campus_id" value="{{ old('campus_id') }}" required placeholder="e.g. CS-2026-0419" class="form-input @error('campus_id') border-rose-500 @enderror">
+                    @error('campus_id')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="reg-department" class="form-label">Department</label>
-                    <select id="reg-department" name="department" class="form-select">
+                    <select id="reg-department" name="department" required class="form-select @error('department') border-rose-500 @enderror">
                         <option value="">Select department</option>
                         @foreach (['Computer Science', 'Electrical Engineering', 'Business Administration', 'Mathematics', 'Campus Staff / Faculty'] as $dept)
                             <option value="{{ $dept }}" @selected(old('department') === $dept)>{{ $dept }}</option>
                         @endforeach
                     </select>
+                    @error('department')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                 </div>
             </div>
 
             <div>
                 <label for="reg-email" class="form-label">University Email</label>
-                <input id="reg-email" type="email" name="email" value="{{ old('email') }}" required placeholder="name@campus.edu" class="form-input">
+                <input id="reg-email" type="email" name="email" value="{{ old('email') }}" required placeholder="name@campus.edu" class="form-input @error('email') border-rose-500 @enderror">
+                @error('email')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
             </div>
 
             <div>
                 <label for="reg-phone" class="form-label">Contact Phone <span class="font-normal text-slate-400">(optional, used for pickup alerts)</span></label>
-                <input id="reg-phone" type="tel" name="phone" value="{{ old('phone') }}" placeholder="+92 300 0000000" class="form-input">
+                <input id="reg-phone" type="tel" name="phone" value="{{ old('phone') }}" placeholder="+92 300 0000000" class="form-input @error('phone') border-rose-500 @enderror">
+                @error('phone')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                     <label for="reg-password" class="form-label">Password</label>
                     <div class="relative">
-                        <input id="reg-password" type="password" name="password" required placeholder="Min. 8 characters" class="form-input pr-10">
+                        <input id="reg-password" type="password" name="password" required placeholder="Min. 8 characters" class="form-input pr-10 @error('password') border-rose-500 @enderror">
                         <button type="button" data-password-toggle="reg-password" aria-label="Toggle password visibility" class="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600">
                             <svg data-icon-show class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
@@ -58,6 +63,7 @@
                             </svg>
                         </button>
                     </div>
+                    @error('password')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                 </div>
 
                 <div>
@@ -67,7 +73,7 @@
             </div>
 
             <label class="flex items-start gap-2.5 pt-1 text-xs leading-relaxed text-slate-600">
-                <input type="checkbox" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
+                <input type="checkbox" name="terms" value="1" required @checked(old('terms')) class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
                 <span>I confirm my campus identity details are accurate and agree to abide by the Campus Lost & Found claim verification policy.</span>
             </label>
 
