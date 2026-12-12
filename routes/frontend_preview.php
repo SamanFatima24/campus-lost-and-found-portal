@@ -330,15 +330,15 @@ Route::get('/items/{id}/claim', function ($id) use ($sampleItems) {
 })->name('claims.create');
 
 // Authentication Views
-Route::view('/login', 'auth.login')->name('login');
-Route::view('/register', 'auth.register')->name('register');
 Route::view('/forgot-password', 'auth.forgot-password')->name('password.request');
 Route::get('/reset-password/{token}', fn ($token) => view('auth.reset-password', ['token' => $token]))->name('password.reset');
 
 // Student Portal Views
-Route::get('/dashboard', function () use ($sampleStudent, $sampleItems, $sampleClaims) {
+Route::get('/dashboard', function () use ($sampleItems, $sampleClaims) {
+    $student = auth()->user()->only(['name', 'campus_id', 'department', 'email', 'phone']);
+
     return view('student.dashboard', [
-        'student' => $sampleStudent,
+        'student' => $student,
         'stats' => [
             'my_lost' => 2,
             'my_found' => 1,
@@ -354,25 +354,25 @@ Route::get('/dashboard', function () use ($sampleStudent, $sampleItems, $sampleC
         'myItems' => array_slice($sampleItems, 0, 3),
         'myClaims' => array_slice($sampleClaims, 0, 2),
     ]);
-})->name('student.dashboard');
+})->middleware('auth')->name('student.dashboard');
 
 Route::get('/my-items', function () use ($sampleItems) {
     return view('student.my-items', [
         'myItems' => array_slice($sampleItems, 0, 4),
     ]);
-})->name('student.my-items');
+})->middleware('auth')->name('student.my-items');
 
 Route::get('/my-claims', function () use ($sampleClaims) {
     return view('student.my-claims', [
         'myClaims' => $sampleClaims,
     ]);
-})->name('student.my-claims');
+})->middleware('auth')->name('student.my-claims');
 
-Route::get('/profile', function () use ($sampleStudent) {
+Route::get('/profile', function () {
     return view('student.profile', [
-        'student' => $sampleStudent,
+        'student' => auth()->user()->only(['name', 'campus_id', 'department', 'email', 'phone']),
     ]);
-})->name('student.profile');
+})->middleware('auth')->name('student.profile');
 
 // Admin & Verification Portal Views
 Route::get('/admin', function () use ($sampleClaims, $sampleCategories) {
