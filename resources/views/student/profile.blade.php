@@ -20,7 +20,7 @@
         </div>
 
         <div class="mt-6 grid gap-6 lg:grid-cols-12">
-            <form action="#" method="POST" data-preview-form data-preview-message="Profile details updated (frontend preview)." class="card space-y-5 p-6 lg:col-span-7">
+            <form action="{{ route('student.profile.update') }}" method="POST" class="card space-y-5 p-6 lg:col-span-7">
                 @csrf
                 @method('PUT')
                 <h2 class="text-base font-bold text-slate-900">Campus Account Details</h2>
@@ -37,10 +37,12 @@
                     <div>
                         <label for="prof-id" class="form-label">Campus ID</label>
                         <input id="prof-id" type="text" name="campus_id" value="{{ old('campus_id', $student['campus_id']) }}" required class="form-input @error('campus_id') border-rose-500 @enderror">
+                        @error('campus_id')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                     </div>
                     <div>
                         <label for="prof-dept" class="form-label">Department</label>
-                        <input id="prof-dept" type="text" name="department" value="{{ old('department', $student['department']) }}" class="form-input">
+                        <input id="prof-dept" type="text" name="department" value="{{ old('department', $student['department']) }}" required class="form-input @error('department') border-rose-500 @enderror">
+                        @error('department')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                     </div>
                 </div>
 
@@ -54,7 +56,8 @@
 
                 <div>
                     <label for="prof-phone" class="form-label">Phone Number</label>
-                    <input id="prof-phone" type="tel" name="phone" value="{{ old('phone', $student['phone']) }}" class="form-input">
+                    <input id="prof-phone" type="tel" name="phone" value="{{ old('phone', $student['phone']) }}" class="form-input @error('phone') border-rose-500 @enderror">
+                    @error('phone')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                 </div>
 
                 <div class="flex justify-end">
@@ -62,7 +65,7 @@
                 </div>
             </form>
 
-            <form action="#" method="POST" data-preview-form data-preview-message="Password change previewed." class="card space-y-4 p-6 lg:col-span-5">
+            <form action="{{ route('student.profile.password.update') }}" method="POST" class="card space-y-4 p-6 lg:col-span-5">
                 @csrf
                 @method('PUT')
                 <h2 class="text-base font-bold text-slate-900">Update Password</h2>
@@ -70,10 +73,12 @@
                 <div>
                     <label for="cur-pw" class="form-label">Current Password</label>
                     <input id="cur-pw" type="password" name="current_password" class="form-input">
+                    @error('current_password')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="new-pw" class="form-label">New Password</label>
-                    <input id="new-pw" type="password" name="password" class="form-input">
+                    <input id="new-pw" type="password" name="password" class="form-input @error('password') border-rose-500 @enderror">
+                    @error('password')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="conf-pw" class="form-label">Confirm New Password</label>

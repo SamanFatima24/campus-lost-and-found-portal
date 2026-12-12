@@ -93,9 +93,12 @@
                             </a>
                         </div>
                         <div class="border-t border-slate-100 pt-1.5">
-                            <a href="{{ route('login') }}" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50">
-                                Sign Out
-                            </a>
+                            <form action="{{ route('logout') }}" method="POST">
+                                @csrf
+                                <button type="submit" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 hover:bg-rose-50">
+                                    Sign Out
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>

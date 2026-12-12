@@ -33,6 +33,13 @@ class FrontendPagesTest extends TestCase
         }
     }
 
+    public function test_student_portal_pages_redirect_guests_to_login(): void
+    {
+        foreach (['/dashboard', '/my-items', '/my-claims', '/profile'] as $uri) {
+            $this->get($uri)->assertRedirect(route('login'));
+        }
+    }
+
     public static function frontendRoutesProvider(): array
     {
         return [
@@ -49,10 +56,6 @@ class FrontendPagesTest extends TestCase
             'register' => ['/register', 'Create your campus account'],
             'forgot password' => ['/forgot-password', 'Reset your password'],
             'reset password' => ['/reset-password/preview-token', 'Choose a new password'],
-            'student dashboard' => ['/dashboard', 'Welcome back, Saman Fatima'],
-            'student my items' => ['/my-items', 'My Reported Items'],
-            'student my claims' => ['/my-claims', 'My Ownership Claims'],
-            'student profile' => ['/profile', 'Profile & Notification Settings'],
             'admin dashboard' => ['/admin', 'Priority Verification Queue'],
             'admin claims index' => ['/admin/claims', 'Claim Verification Queue'],
             'admin claims filtered' => ['/admin/claims?status=pending', 'CLM-2026-0145'],
