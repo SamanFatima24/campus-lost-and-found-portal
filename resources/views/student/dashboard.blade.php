@@ -77,13 +77,7 @@
             </x-stat-card>
         </div>
 
-        <!-- Student Sub-Nav Pills -->
-        <div class="mt-8 flex flex-wrap gap-2 border-b border-slate-200 pb-4 text-xs font-semibold">
-            <a href="{{ route('student.dashboard') }}" class="rounded-lg bg-smiu-maroon-700 px-3.5 py-2 text-white">Overview</a>
-            <a href="{{ route('student.my-items') }}" class="rounded-lg bg-white px-3.5 py-2 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">My Reported Items</a>
-            <a href="{{ route('student.my-claims') }}" class="rounded-lg bg-white px-3.5 py-2 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">My Claims</a>
-            <a href="{{ route('student.profile') }}" class="rounded-lg bg-white px-3.5 py-2 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Profile & Preferences</a>
-        </div>
+        <x-student-navigation />
 
         <!-- Two-Column Recent Activity -->
         <div class="mt-6 grid gap-6 lg:grid-cols-12">

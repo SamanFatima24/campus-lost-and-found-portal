@@ -28,18 +28,22 @@
             <!-- Desktop Primary Nav -->
             <nav class="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
                 <a href="{{ route('home') }}"
+                   @if (request()->routeIs('home')) aria-current="page" @endif
                    class="rounded-lg px-3 py-2 text-sm font-medium transition {{ request()->routeIs('home') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                     Home
                 </a>
                 <a href="{{ route('items.index') }}"
+                   @if (request()->routeIs('items.index', 'items.show')) aria-current="page" @endif
                    class="rounded-lg px-3 py-2 text-sm font-medium transition {{ request()->routeIs('items.index', 'items.show') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                     Browse Items
                 </a>
                 <a href="{{ route('student.dashboard') }}"
-                   class="rounded-lg px-3 py-2 text-sm font-medium transition {{ request()->routeIs('student.dashboard', 'student.my-items', 'student.my-claims', 'student.profile') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                   @if ($isStudentArea) aria-current="page" @endif
+                   class="rounded-lg px-3 py-2 text-sm font-medium transition {{ $isStudentArea ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                     Student Portal
                 </a>
                 <a href="{{ route('admin.dashboard') }}"
+                   @if (request()->routeIs('admin.*')) aria-current="page" @endif
                    class="rounded-lg px-3 py-2 text-sm font-medium transition {{ request()->routeIs('admin.*') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                     Admin Desk
                 </a>
@@ -126,16 +130,37 @@
 
     <!-- Mobile & Tablet Navigation Panel -->
     <div id="mobile-main-menu" class="hidden border-t border-slate-200 bg-white px-4 py-4 lg:hidden">
-        <nav class="space-y-1 text-sm font-medium">
-            <a href="{{ route('home') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('home') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Home</a>
-            <a href="{{ route('items.index') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('items.index', 'items.show') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Browse Items</a>
-            <a href="{{ route('items.create') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('items.create') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Report Lost / Found Item</a>
-            <a href="{{ route('student.dashboard') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('student.*') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Student Portal</a>
-            <a href="{{ route('admin.dashboard') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('admin.*') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Admin Desk</a>
+        <nav class="space-y-1 text-sm font-medium" aria-label="Main navigation">
+            <a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif class="block rounded-lg px-3 py-2 {{ request()->routeIs('home') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Home</a>
+            <a href="{{ route('items.index') }}" @if (request()->routeIs('items.index', 'items.show')) aria-current="page" @endif class="block rounded-lg px-3 py-2 {{ request()->routeIs('items.index', 'items.show') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Browse Items</a>
+            <a href="{{ route('items.create') }}" @if (request()->routeIs('items.create')) aria-current="page" @endif class="block rounded-lg px-3 py-2 {{ request()->routeIs('items.create') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Report Lost / Found Item</a>
+            <a href="{{ route('student.dashboard') }}" @if ($isStudentArea) aria-current="page" @endif class="block rounded-lg px-3 py-2 {{ $isStudentArea ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Student Portal</a>
+            <a href="{{ route('admin.dashboard') }}" @if (request()->routeIs('admin.*')) aria-current="page" @endif class="block rounded-lg px-3 py-2 {{ request()->routeIs('admin.*') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Admin Desk</a>
         </nav>
-        <div class="mt-4 flex items-center gap-2 border-t border-slate-100 pt-4">
-            <a href="{{ route('login') }}" class="btn-secondary flex-1 py-2 text-xs">Sign in</a>
-            <a href="{{ route('register') }}" class="btn-primary flex-1 py-2 text-xs">Register</a>
-        </div>
+        @if (auth()->check() || $isStudentArea)
+            <div class="mt-4 border-t border-slate-100 pt-4">
+                <div class="flex items-center gap-2.5 px-1">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-smiu-maroon-700 text-xs font-bold text-white">
+                        {{ strtoupper(substr($currentUserName, 0, 2)) }}
+                    </span>
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-semibold text-slate-900">{{ $currentUserName }}</p>
+                        <p class="truncate text-xs text-slate-500">{{ $currentUserEmail }}</p>
+                    </div>
+                </div>
+                <div class="mt-3 grid grid-cols-2 gap-2 text-sm font-medium">
+                    <a href="{{ route('student.dashboard') }}" class="rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-smiu-maroon-50 hover:text-smiu-maroon-700">Dashboard</a>
+                    <a href="{{ route('student.my-items') }}" class="rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-smiu-maroon-50 hover:text-smiu-maroon-700">My Items</a>
+                    <a href="{{ route('student.my-claims') }}" class="rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-smiu-maroon-50 hover:text-smiu-maroon-700">My Claims</a>
+                    <a href="{{ route('student.profile') }}" class="rounded-lg bg-slate-50 px-3 py-2 text-slate-700 hover:bg-smiu-maroon-50 hover:text-smiu-maroon-700">Profile & Settings</a>
+                </div>
+                <a href="{{ route('login') }}" class="mt-2 block rounded-lg px-3 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50">Sign Out</a>
+            </div>
+        @else
+            <div class="mt-4 flex items-center gap-2 border-t border-slate-100 pt-4">
+                <a href="{{ route('login') }}" class="btn-secondary flex-1 py-2 text-xs">Sign in</a>
+                <a href="{{ route('register') }}" class="btn-primary flex-1 py-2 text-xs">Register</a>
+            </div>
+        @endif
     </div>
 </header>

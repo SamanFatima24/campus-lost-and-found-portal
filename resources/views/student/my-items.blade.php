@@ -17,12 +17,7 @@
             <a href="{{ route('items.create') }}" class="btn-primary text-xs">+ Report New Item</a>
         </div>
 
-        <div class="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-4 text-xs font-semibold">
-            <a href="{{ route('student.dashboard') }}" class="rounded-lg bg-white px-3.5 py-2 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Overview</a>
-            <a href="{{ route('student.my-items') }}" class="rounded-lg bg-smiu-maroon-700 px-3.5 py-2 text-white">My Reported Items</a>
-            <a href="{{ route('student.my-claims') }}" class="rounded-lg bg-white px-3.5 py-2 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">My Claims</a>
-            <a href="{{ route('student.profile') }}" class="rounded-lg bg-white px-3.5 py-2 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">Profile & Preferences</a>
-        </div>
+        <x-student-navigation />
 
         <div data-tab-group class="mt-6">
             <div class="mb-4 flex flex-wrap items-center gap-2">
