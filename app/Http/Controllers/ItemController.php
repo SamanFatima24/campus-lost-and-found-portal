@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Category;
 use App\Models\Item;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -23,14 +24,19 @@ class ItemController extends Controller
 
     public function index(Request $request)
     {
-        $filters = $request->only([
-            'q', 'type', 'category', 'location', 'status', 'sort',
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:255'],
+            'type' => ['nullable', Rule::in(['lost', 'found'])],
+            'category' => ['nullable', 'exists:categories,slug'],
+            'location' => ['nullable', Rule::in(self::LOCATIONS)],
+            'status' => ['nullable', Rule::in(['open', 'claimed', 'returned'])],
+            'sort' => ['nullable', Rule::in(['newest', 'oldest'])],
         ]);
 
         $query = Item::with(['category', 'user']);
 
-        if ($request->filled('q')) {
-            $search = $request->q;
+        if (!empty($filters['q'])) {
+            $search = $filters['q'];
 
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
@@ -40,25 +46,25 @@ class ItemController extends Controller
             });
         }
 
-        if ($request->filled('type')) {
-            $query->where('type', $request->type);
+        if (!empty($filters['type'])) {
+            $query->where('type', $filters['type']);
         }
 
-        if ($request->filled('category')) {
-            $query->whereHas('category', function ($q) use ($request) {
-                $q->where('slug', $request->category);
+        if (!empty($filters['category'])) {
+            $query->whereHas('category', function ($q) use ($filters) {
+                $q->where('slug', $filters['category']);
             });
         }
 
-        if ($request->filled('location')) {
-            $query->where('location', $request->location);
+        if (!empty($filters['location'])) {
+            $query->where('location', $filters['location']);
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        if (!empty($filters['status'])) {
+            $query->where('status', $filters['status']);
         }
 
-        $sort = $request->input('sort', 'newest');
+        $sort = $filters['sort'] ?? 'newest';
 
         $query->orderBy(
             'reported_date',
@@ -112,25 +118,43 @@ class ItemController extends Controller
             ? $request->file('image')->store('items', 'public')
             : null;
 
-        $item = Item::create([
-            'user_id' => $request->user()->id,
-            'category_id' => Category::where('slug', $validated['category_id'])->value('id'),
-            'reference' => 'TEMP-' . Str::uuid(),
-            'type' => $validated['type'],
-            'status' => 'open',
-            'title' => $validated['title'],
-            'reported_date' => $validated['reported_date'],
-            'location' => $validated['location'],
-            'specific_spot' => $validated['specific_spot'] ?? null,
-            'description' => $validated['description'],
-            'image_path' => $imagePath,
-            'verification_question' => $validated['verification_question'] ?? null,
-            'verification_answer' => $validated['verification_answer'] ?? null,
-        ]);
+        try {
+            $item = DB::transaction(function () use ($request, $validated, $imagePath) {
+                $categoryId = Category::where(
+                    'slug',
+                    $validated['category_id']
+                )->value('id');
 
-        $item->update([
-            'reference' => 'ITM-' . now()->year . '-' . str_pad($item->id, 4, '0', STR_PAD_LEFT),
-        ]);
+                $item = Item::create([
+                    'user_id' => $request->user()->id,
+                    'category_id' => $categoryId,
+                    'reference' => 'TEMP-' . Str::uuid(),
+                    'type' => $validated['type'],
+                    'status' => 'open',
+                    'title' => $validated['title'],
+                    'reported_date' => $validated['reported_date'],
+                    'location' => $validated['location'],
+                    'specific_spot' => $validated['specific_spot'] ?? null,
+                    'description' => $validated['description'],
+                    'image_path' => $imagePath,
+                    'verification_question' => $validated['verification_question'] ?? null,
+                    'verification_answer' => $validated['verification_answer'] ?? null,
+                ]);
+
+                $item->update([
+                    'reference' => 'ITM-' . now()->year . '-'
+                        . str_pad($item->id, 4, '0', STR_PAD_LEFT),
+                ]);
+
+                return $item;
+            });
+        } catch (\Throwable $exception) {
+            if ($imagePath) {
+                Storage::disk('public')->delete($imagePath);
+            }
+
+            throw $exception;
+        }
 
         return redirect()
             ->route('items.show', $item->id)
@@ -187,20 +211,40 @@ class ItemController extends Controller
             'type' => $validated['type'],
             'status' => $validated['status'],
             'title' => $validated['title'],
-            'category_id' => Category::where('slug', $validated['category_id'])->value('id'),
+            'category_id' => Category::where(
+                'slug',
+                $validated['category_id']
+            )->value('id'),
             'location' => $validated['location'],
             'description' => $validated['description'],
         ];
 
+        $oldImagePath = $item->image_path;
+        $newImagePath = null;
+
         if ($request->hasFile('image')) {
-            if ($item->image_path) {
-                Storage::disk('public')->delete($item->image_path);
+            $newImagePath = $request->file('image')->store('items', 'public');
+
+            if (!$newImagePath) {
+                throw new \RuntimeException('Unable to store the uploaded image.');
             }
 
-            $data['image_path'] = $request->file('image')->store('items', 'public');
+            $data['image_path'] = $newImagePath;
         }
 
-        $item->update($data);
+        try {
+            $item->update($data);
+        } catch (\Throwable $exception) {
+            if ($newImagePath) {
+                Storage::disk('public')->delete($newImagePath);
+            }
+
+            throw $exception;
+        }
+
+        if ($newImagePath && $oldImagePath) {
+            Storage::disk('public')->delete($oldImagePath);
+        }
 
         return redirect()
             ->route('items.show', $item->id)
@@ -233,6 +277,7 @@ class ItemController extends Controller
     {
         return [
             'id' => $item->id,
+            'user_id' => $item->user_id,
             'reference' => $item->reference,
             'type' => $item->type,
             'status' => $item->status,
