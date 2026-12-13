@@ -2,15 +2,14 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ItemController;
 
 /*
 |--------------------------------------------------------------------------
-| Frontend-Only Preview Routes & Sample Data
+| Frontend Preview Data & Routes
 |--------------------------------------------------------------------------
-| Temporary preview routes for demonstrating all Blade views without
-| modifying controllers, models, migrations, or the database.
-| To integrate real backend controllers later, remove the require line in
-| routes/web.php and delete this file.
+| Home, Claims, Student and Admin pages still use preview data.
+| Items & Search now use the real backend controller.
 */
 
 $sampleCategories = [
@@ -232,6 +231,7 @@ $sampleClaims = [
     ],
 ];
 
+// Home Preview Route
 Route::get('/', function () use ($sampleCategories, $sampleItems) {
     return view('pages.home', [
         'categories' => $sampleCategories,
@@ -244,83 +244,34 @@ Route::get('/', function () use ($sampleCategories, $sampleItems) {
     ]);
 })->name('home');
 
-Route::get('/items', function (Request $request) use ($sampleCategories, $sampleLocations, $sampleItems) {
-    $filters = $request->only(['q', 'type', 'category', 'location', 'status', 'sort']);
+// Items & Search Backend Routes
+Route::get('/items', [ItemController::class, 'index'])
+    ->name('items.index');
 
-    $filtered = collect($sampleItems)->filter(function ($item) use ($filters) {
-        if (! empty($filters['q'])) {
-            $q = strtolower($filters['q']);
-            $haystack = strtolower($item['title'].' '.$item['description'].' '.$item['reference'].' '.$item['location']);
-            if (! str_contains($haystack, $q)) {
-                return false;
-            }
-        }
-        if (! empty($filters['type']) && $item['type'] !== $filters['type']) {
-            return false;
-        }
-        if (! empty($filters['category']) && $item['category_slug'] !== $filters['category']) {
-            return false;
-        }
-        if (! empty($filters['location']) && $item['location'] !== $filters['location']) {
-            return false;
-        }
-        if (! empty($filters['status']) && $item['status'] !== $filters['status']) {
-            return false;
-        }
-        return true;
-    })->values();
+Route::get('/items/create', [ItemController::class, 'create'])
+    ->middleware('auth')
+    ->name('items.create');
 
-    if (($filters['sort'] ?? 'newest') === 'oldest') {
-        $filtered = $filtered->reverse()->values();
-    }
+Route::post('/items', [ItemController::class, 'store'])
+    ->middleware('auth')
+    ->name('items.store');
 
-    $perPage = 6;
-    $totalItems = $filtered->count();
-    $totalPages = max(1, (int) ceil($totalItems / $perPage));
-    $currentPage = min($totalPages, max(1, (int) $request->query('page', 1)));
-    $paged = $filtered->forPage($currentPage, $perPage)->values()->all();
+Route::get('/items/{item}/edit', [ItemController::class, 'edit'])
+    ->middleware('auth')
+    ->name('items.edit');
 
-    return view('items.index', [
-        'items' => $paged,
-        'categories' => $sampleCategories,
-        'locations' => $sampleLocations,
-        'filters' => $filters,
-        'pagination' => [
-            'current' => $currentPage,
-            'total_pages' => $totalPages,
-            'total_items' => $totalItems,
-        ],
-    ]);
-})->name('items.index');
+Route::put('/items/{item}', [ItemController::class, 'update'])
+    ->middleware('auth')
+    ->name('items.update');
 
-Route::get('/items/create', function (Request $request) use ($sampleCategories, $sampleLocations) {
-    return view('items.create', [
-        'categories' => $sampleCategories,
-        'locations' => $sampleLocations,
-        'defaultType' => in_array($request->query('type'), ['lost', 'found'], true) ? $request->query('type') : 'lost',
-    ]);
-})->name('items.create');
+Route::delete('/items/{item}', [ItemController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('items.destroy');
 
-Route::get('/items/{id}', function ($id) use ($sampleItems) {
-    $item = collect($sampleItems)->firstWhere('id', (int) $id) ?? $sampleItems[0];
-    $related = collect($sampleItems)->where('id', '!=', $item['id'])->take(3)->values()->all();
+Route::get('/items/{item}', [ItemController::class, 'show'])
+    ->name('items.show');
 
-    return view('items.show', [
-        'item' => $item,
-        'relatedItems' => $related,
-    ]);
-})->name('items.show');
-
-Route::get('/items/{id}/edit', function ($id) use ($sampleItems, $sampleCategories, $sampleLocations) {
-    $item = collect($sampleItems)->firstWhere('id', (int) $id) ?? $sampleItems[0];
-
-    return view('items.edit', [
-        'item' => $item,
-        'categories' => $sampleCategories,
-        'locations' => $sampleLocations,
-    ]);
-})->name('items.edit');
-
+// Claims Preview Route
 Route::get('/items/{id}/claim', function ($id) use ($sampleItems) {
     $item = collect($sampleItems)->firstWhere('id', (int) $id) ?? $sampleItems[0];
 
