@@ -91,4 +91,28 @@ class ItemBackendTest extends TestCase
 
         $response->assertRedirect('/login');
     }
+
+    public function test_user_cannot_update_another_users_item(): void
+    {
+        $anotherUser = User::factory()->create();
+
+        $response = $this->actingAs($anotherUser)
+            ->put('/items/' . $this->item->id, []);
+
+        $response->assertForbidden();
+    }
+
+    public function test_user_cannot_delete_another_users_item(): void
+    {
+        $anotherUser = User::factory()->create();
+
+        $response = $this->actingAs($anotherUser)
+            ->delete('/items/' . $this->item->id);
+
+        $response->assertForbidden();
+
+        $this->assertDatabaseHas('items', [
+            'id' => $this->item->id,
+        ]);
+    }
 }
