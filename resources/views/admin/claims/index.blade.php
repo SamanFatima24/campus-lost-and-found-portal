@@ -4,6 +4,10 @@
 @section('page-title', 'Claim Verification Queue')
 
 @section('content')
+    <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        This queue uses frontend preview data. Search and filters demonstrate the interface only; claims are not loaded from or saved to a database.
+    </div>
+
     <div class="card p-4 sm:p-5">
         <form action="{{ route('admin.claims.index') }}" method="GET" class="grid gap-3 sm:grid-cols-12">
             <div class="sm:col-span-6">
@@ -41,6 +45,10 @@
            class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {{ ($statusFilter['status'] ?? '') === 'pending' ? 'bg-amber-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50' }}">
             Pending Review
         </a>
+        <a href="{{ route('admin.claims.index', array_filter(['status' => 'under_review', 'q' => $statusFilter['q'] ?? null])) }}"
+           class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {{ ($statusFilter['status'] ?? '') === 'under_review' ? 'bg-sky-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50' }}">
+            Under Review
+        </a>
         <a href="{{ route('admin.claims.index', array_filter(['status' => 'approved', 'q' => $statusFilter['q'] ?? null])) }}"
            class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {{ ($statusFilter['status'] ?? '') === 'approved' ? 'bg-heritage-green-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50' }}">
             Approved
@@ -59,7 +67,7 @@
                         <th class="px-6 py-3.5">Claim Ref</th>
                         <th class="px-6 py-3.5">Found Item</th>
                         <th class="px-6 py-3.5">Claimant</th>
-                        <th class="px-6 py-3.5">Proof Match</th>
+                        <th class="px-6 py-3.5">Proof Attachment</th>
                         <th class="px-6 py-3.5">Submitted</th>
                         <th class="px-6 py-3.5">Status</th>
                         <th class="px-6 py-3.5 text-right">Review</th>
