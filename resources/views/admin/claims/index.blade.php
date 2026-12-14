@@ -53,7 +53,16 @@
 
     <div class="card mt-4 overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <table class="w-full min-w-[1200px] table-fixed divide-y divide-slate-200 text-left text-sm">
+                <colgroup>
+                    <col class="w-40">
+                    <col class="w-72">
+                    <col class="w-52">
+                    <col class="w-48">
+                    <col class="w-40">
+                    <col class="w-28">
+                    <col class="w-32">
+                </colgroup>
                 <thead class="bg-slate-50 text-xs font-semibold tracking-wider text-slate-500 uppercase">
                     <tr>
                         <th class="px-6 py-3.5">Claim Ref</th>
@@ -68,25 +77,25 @@
                 <tbody class="divide-y divide-slate-100 bg-white">
                     @forelse ($claims as $claim)
                         <tr class="hover:bg-slate-50/70">
-                            <td class="px-6 py-4 font-mono text-xs font-semibold text-slate-800">{{ $claim['claim_ref'] }}</td>
+                            <td class="whitespace-nowrap px-4 py-4 font-mono text-xs font-semibold text-slate-800">{{ $claim['claim_ref'] }}</td>
                             <td class="px-6 py-4">
-                                <p class="font-semibold text-slate-900">{{ $claim['item_title'] }}</p>
+                                <p class="font-semibold leading-5 text-slate-900">{{ $claim['item_title'] }}</p>
                                 <p class="text-xs text-slate-500">{{ $claim['item_ref'] }} • {{ $claim['location'] }}</p>
                             </td>
                             <td class="px-6 py-4 text-xs">
                                 <p class="font-semibold text-slate-900">{{ $claim['claimant_name'] }}</p>
-                                <p class="text-slate-500">{{ $claim['claimant_id'] }} • {{ $claim['claimant_email'] }}</p>
+                                <p class="break-words text-slate-500">{{ $claim['claimant_id'] }} • {{ $claim['claimant_email'] }}</p>
                             </td>
                             <td class="px-6 py-4 text-xs">
-                                <span class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                                <span class="inline-flex max-w-full items-center whitespace-normal break-words rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
                                     {{ $claim['evidence_label'] }}
                                 </span>
                             </td>
                             <td class="px-6 py-4 text-xs text-slate-500">{{ $claim['submitted_at'] }}</td>
-                            <td class="px-6 py-4">
+                            <td class="whitespace-nowrap px-4 py-4">
                                 <x-status-badge :status="$claim['status']" />
                             </td>
-                            <td class="px-6 py-4 text-right">
+                            <td class="whitespace-nowrap px-4 py-4 text-right">
                                 <a href="{{ route('admin.claims.show', $claim['id']) }}" class="btn-primary py-1.5 text-xs">
                                     Verify &rarr;
                                 </a>

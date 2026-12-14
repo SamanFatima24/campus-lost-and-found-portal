@@ -35,6 +35,7 @@
                 <p class="px-3 pb-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Operations</p>
 
                 <a href="{{ route('admin.dashboard') }}"
+                   @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif
                    class="flex items-center justify-between rounded-lg px-3 py-2.5 font-medium transition {{ request()->routeIs('admin.dashboard') ? 'bg-smiu-maroon-600 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white' }}">
                     <span class="flex items-center gap-2.5">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
@@ -45,6 +46,7 @@
                 </a>
 
                 <a href="{{ route('admin.claims.index') }}"
+                   @if (request()->routeIs('admin.claims.*')) aria-current="page" @endif
                    class="flex items-center justify-between rounded-lg px-3 py-2.5 font-medium transition {{ request()->routeIs('admin.claims.*') ? 'bg-smiu-maroon-600 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white' }}">
                     <span class="flex items-center gap-2.5">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
@@ -56,6 +58,7 @@
                 </a>
 
                 <a href="{{ route('admin.items.index') }}"
+                   @if (request()->routeIs('admin.items.*')) aria-current="page" @endif
                    class="flex items-center justify-between rounded-lg px-3 py-2.5 font-medium transition {{ request()->routeIs('admin.items.*') ? 'bg-smiu-maroon-600 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white' }}">
                     <span class="flex items-center gap-2.5">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
@@ -68,6 +71,7 @@
                 <p class="px-3 pt-5 pb-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">Configuration</p>
 
                 <a href="{{ route('admin.categories.index') }}"
+                   @if (request()->routeIs('admin.categories.*')) aria-current="page" @endif
                    class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 font-medium transition {{ request()->routeIs('admin.categories.*') ? 'bg-smiu-maroon-600 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white' }}">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z" />
@@ -76,6 +80,7 @@
                 </a>
 
                 <a href="{{ route('admin.users.index') }}"
+                   @if (request()->routeIs('admin.users.*')) aria-current="page" @endif
                    class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 font-medium transition {{ request()->routeIs('admin.users.*') ? 'bg-smiu-maroon-600 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white' }}">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
@@ -99,7 +104,7 @@
         <!-- Main Column -->
         <div class="flex min-w-0 flex-1 flex-col">
             <!-- Admin Topbar -->
-            <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
+            <header class="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 sm:px-6 lg:px-8">
                 <div class="flex items-center gap-3">
                     <button type="button"
                             data-collapse-toggle="admin-mobile-nav"
@@ -119,6 +124,9 @@
                     <a href="{{ route('items.create') }}" class="btn-primary hidden py-2 text-xs sm:inline-flex">
                         + Log Found Item
                     </a>
+                    <a href="{{ route('home') }}" class="btn-secondary py-2 text-xs">
+                        Back to Home
+                    </a>
                     <div class="flex items-center gap-2.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1.5">
                         <span class="flex h-7 w-7 items-center justify-center rounded-full bg-smiu-maroon-700 text-xs font-bold text-white">AD</span>
                         <div class="hidden text-left sm:block">
@@ -126,18 +134,22 @@
                             <p class="text-[11px] text-slate-500">Security & Verification</p>
                         </div>
                     </div>
+                    <a href="{{ route('login') }}" class="rounded-lg px-2 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-smiu-maroon-700 sm:text-sm">
+                        Log out
+                    </a>
                 </div>
             </header>
 
             <!-- Mobile Admin Nav -->
             <div id="admin-mobile-nav" class="hidden border-b border-slate-200 bg-slate-950 px-4 py-3 text-sm text-slate-200 lg:hidden">
                 <div class="grid grid-cols-2 gap-2">
-                    <a href="{{ route('admin.dashboard') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.dashboard') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Overview</a>
-                    <a href="{{ route('admin.claims.index') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.claims.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Claim Queue (6)</a>
-                    <a href="{{ route('admin.items.index') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.items.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Items Moderation</a>
-                    <a href="{{ route('admin.categories.index') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.categories.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Categories</a>
-                    <a href="{{ route('admin.users.index') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.users.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Users</a>
-                    <a href="{{ route('home') }}" class="rounded-lg bg-slate-900 px-3 py-2 text-smiu-maroon-300">Public Portal</a>
+                    <a href="{{ route('admin.dashboard') }}" @if (request()->routeIs('admin.dashboard')) aria-current="page" @endif class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.dashboard') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Overview</a>
+                    <a href="{{ route('admin.claims.index') }}" @if (request()->routeIs('admin.claims.*')) aria-current="page" @endif class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.claims.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Claim Queue (6)</a>
+                    <a href="{{ route('admin.items.index') }}" @if (request()->routeIs('admin.items.*')) aria-current="page" @endif class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.items.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Items Moderation</a>
+                    <a href="{{ route('admin.categories.index') }}" @if (request()->routeIs('admin.categories.*')) aria-current="page" @endif class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.categories.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Categories</a>
+                    <a href="{{ route('admin.users.index') }}" @if (request()->routeIs('admin.users.*')) aria-current="page" @endif class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.users.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Users</a>
+                    <a href="{{ route('student.dashboard') }}" class="rounded-lg bg-slate-900 px-3 py-2 text-slate-200 hover:bg-slate-800">Switch to Student View</a>
+                    <a href="{{ route('home') }}" class="rounded-lg bg-smiu-maroon-800 px-3 py-2 font-semibold text-white hover:bg-smiu-maroon-700">Return to Public Portal</a>
                 </div>
             </div>
 
