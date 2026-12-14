@@ -19,7 +19,7 @@
             </x-alert>
         @endif
 
-        <form action="#" method="POST" data-preview-form data-preview-message="Login form validated (frontend preview). Redirecting via Student Portal link." class="mt-6 space-y-5">
+        <form action="{{ route('login.store') }}" method="POST" class="mt-6 space-y-5">
             @csrf
 
             <div>
@@ -67,7 +67,7 @@
 
             <div class="flex items-center justify-between">
                 <label class="inline-flex items-center gap-2 text-xs text-slate-600">
-                    <input type="checkbox" name="remember" class="h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
+                    <input type="checkbox" name="remember" value="1" @checked(old('remember')) class="h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
                     Keep me signed in on this device
                 </label>
             </div>
