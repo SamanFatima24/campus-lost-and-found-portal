@@ -3,6 +3,8 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ItemController;
+use App\Http\Controllers\ClaimController;
+use App\Models\Item;
 
 /*
 |--------------------------------------------------------------------------
@@ -272,13 +274,10 @@ Route::get('/items/{item}', [ItemController::class, 'show'])
     ->name('items.show');
 
 // Claims Preview Route
-Route::get('/items/{id}/claim', function ($id) use ($sampleItems) {
-    $item = collect($sampleItems)->firstWhere('id', (int) $id) ?? $sampleItems[0];
-
-    return view('claims.create', [
-        'item' => $item,
-    ]);
-})->name('claims.create');
+Route::get('/items/{item}/claim', [ClaimController::class, 'create'])
+    ->middleware('auth')
+    ->middleware('can:createClaim')
+    ->name('claims.create');
 
 // Authentication Views
 Route::view('/login', 'auth.login')->name('login');
@@ -313,11 +312,9 @@ Route::get('/my-items', function () use ($sampleItems) {
     ]);
 })->name('student.my-items');
 
-Route::get('/my-claims', function () use ($sampleClaims) {
-    return view('student.my-claims', [
-        'myClaims' => $sampleClaims,
-    ]);
-})->name('student.my-claims');
+Route::get('/my-claims', [ClaimController::class, 'myClaims'])
+    ->middleware('auth')
+    ->name('student.my-claims');
 
 Route::get('/profile', function () use ($sampleStudent) {
     return view('student.profile', [
@@ -343,36 +340,13 @@ Route::get('/admin', function () use ($sampleClaims, $sampleCategories) {
     ]);
 })->name('admin.dashboard');
 
-Route::get('/admin/claims', function (Request $request) use ($sampleClaims) {
-    $statusFilter = $request->only(['q', 'status']);
+Route::get('/admin/claims', [ClaimController::class, 'index'])
+    ->middleware(['auth', 'can:viewClaims', 'can:reviewClaims'])
+    ->name('admin.claims.index');
 
-    $claims = collect($sampleClaims)->filter(function ($claim) use ($statusFilter) {
-        if (! empty($statusFilter['status']) && $claim['status'] !== $statusFilter['status']) {
-            return false;
-        }
-        if (! empty($statusFilter['q'])) {
-            $q = strtolower($statusFilter['q']);
-            $haystack = strtolower($claim['claim_ref'].' '.$claim['item_title'].' '.$claim['claimant_name'].' '.$claim['claimant_id']);
-            if (! str_contains($haystack, $q)) {
-                return false;
-            }
-        }
-        return true;
-    })->values()->all();
-
-    return view('admin.claims.index', [
-        'claims' => $claims,
-        'statusFilter' => $statusFilter,
-    ]);
-})->name('admin.claims.index');
-
-Route::get('/admin/claims/{id}', function ($id) use ($sampleClaims) {
-    $claim = collect($sampleClaims)->firstWhere('id', (int) $id) ?? $sampleClaims[1];
-
-    return view('admin.claims.show', [
-        'claim' => $claim,
-    ]);
-})->name('admin.claims.show');
+Route::get('/admin/claims/{claim}', [ClaimController::class, 'show'])
+    ->middleware(['auth', 'can:viewClaim', 'can:reviewClaims'])
+    ->name('admin.claims.show');
 
 Route::get('/admin/items', function (Request $request) use ($sampleItems, $sampleCategories) {
     $items = collect($sampleItems)->filter(function ($item) use ($request) {

@@ -20,15 +20,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        /*
-         * Capability gates for Claims integration. They intentionally deny by
-         * default because no role/permission schema is confirmed yet.
-         *
-         * Authentication and role owners should map these capabilities to the
-         * agreed authorization implementation without changing claim fields.
-         */
-        Gate::define('createClaim', fn () => false);
-        Gate::define('viewClaim', fn () => false);
+        Gate::define('createClaim', fn ($user) => $user !== null);
+        Gate::define('viewClaim', fn ($user) => $user !== null);
+
+        // The project has no verified staff/admin role or permission mechanism.
+        // Keep staff-only queue and review capabilities fail-closed.
         Gate::define('viewClaims', fn () => false);
         Gate::define('reviewClaims', fn () => false);
     }

@@ -5,71 +5,351 @@ namespace App\Http\Controllers;
 use App\Http\Requests\RecordClaimDecisionRequest;
 use App\Http\Requests\StoreClaimRequest;
 use App\Http\Requests\UpdateClaimStatusRequest;
+use App\Models\Claim;
+use App\Models\Item;
+use App\Services\ClaimProofService;
+use App\Services\ClaimStatusWorkflow;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ClaimController extends Controller
 {
-    /**
-     * Submission is prepared but not persisted until the Claims and Items
-     * database schemas and relationships are confirmed.
-     */
-    public function store(StoreClaimRequest $request, string $item)
-    {
-        $this->authorize('createClaim');
-
-        abort(501, 'Database-backed claim submission is not implemented yet.');
+    public function __construct(
+        private readonly ClaimProofService $proofService,
+        private readonly ClaimStatusWorkflow $workflow,
+    ) {
     }
 
-    /**
-     * Queue integration is prepared without assuming Claim model columns.
-     */
+    public function create(Item $item)
+    {
+        $this->authorize('createClaim');
+        $this->assertItemClaimable($item);
+
+        $item->load(['category', 'user']);
+
+        return view('claims.create', [
+            'item' => [
+                'id' => $item->id,
+                'reference' => $item->reference,
+                'type' => $item->type,
+                'status' => $item->status,
+                'title' => $item->title,
+                'category' => $item->category?->name ?? 'Uncategorized',
+                'location' => $item->location,
+                'specific_spot' => $item->specific_spot,
+                'date' => $item->reported_date?->format('M d, Y'),
+                'verification_question' => $item->verification_question,
+            ],
+        ]);
+    }
+
+    public function store(StoreClaimRequest $request, Item $item)
+    {
+        $this->authorize('createClaim');
+        $this->assertItemClaimable($item);
+
+        $user = $request->user();
+        abort_if($item->user_id === $user->id, 403, 'You cannot claim an item that you reported.');
+
+        $activeStatuses = [ClaimStatusWorkflow::PENDING, ClaimStatusWorkflow::UNDER_REVIEW];
+        $duplicate = Claim::where('user_id', $user->id)
+            ->where('item_id', $item->id)
+            ->whereIn('status', $activeStatuses)
+            ->exists();
+
+        if ($duplicate) {
+            throw ValidationException::withMessages([
+                'verification_answer' => 'You already have an active claim for this item.',
+            ]);
+        }
+
+        $validated = $request->validated();
+        $proofPath = null;
+
+        if ($request->hasFile('proof_image')) {
+            $proofPath = $this->proofService->store(
+                $request->file('proof_image'),
+                'claimant-'.$user->id
+            );
+        }
+
+        try {
+            $claim = DB::transaction(function () use ($request, $item, $user, $validated, $proofPath) {
+                $claim = Claim::create([
+                    'claim_ref' => 'TEMP-'.Str::uuid(),
+                    'user_id' => $user->id,
+                    'item_id' => $item->id,
+                    'verification_answer' => $validated['verification_answer'],
+                    'campus_id' => $validated['campus_id'],
+                    'lost_timeframe' => $validated['lost_timeframe'],
+                    'proof_description' => $validated['proof_description'],
+                    'proof_image_path' => $proofPath,
+                    'status' => ClaimStatusWorkflow::PENDING,
+                ]);
+
+                $claim->update([
+                    'claim_ref' => 'CLM-'.now()->year.'-'
+                        .str_pad((string) $claim->id, 4, '0', STR_PAD_LEFT),
+                ]);
+
+                return $claim;
+            });
+        } catch (\Throwable $exception) {
+            if ($proofPath) {
+                $this->proofService->delete($proofPath);
+            }
+
+            throw $exception;
+        }
+
+        return redirect()
+            ->route('items.show', $item)
+            ->with('success', 'Claim submitted successfully. Your claim reference is '.$claim->claim_ref.'.');
+    }
+
     public function index(Request $request)
     {
         $this->authorize('viewClaims');
-
-        abort(501, 'Database-backed claims queue is not implemented yet.');
-    }
-
-    /**
-     * Detail integration is prepared without assuming Claim relationships.
-     */
-    public function show(string $claim)
-    {
-        $this->authorize('viewClaim');
-
-        abort(501, 'Database-backed claim details are not implemented yet.');
-    }
-
-    /**
-     * Status updates use a separate validated request. The current status
-     * must come from the persisted Claim record, never from the request.
-     */
-    public function updateStatus(UpdateClaimStatusRequest $request, string $claim)
-    {
         $this->authorize('reviewClaims');
 
-        abort(501, 'Database-backed claim status updates are not implemented yet.');
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:255'],
+            'status' => ['nullable', 'string', 'in:pending,under_review,approved,rejected'],
+        ]);
+
+        $query = Claim::with([
+            'user:id,name,email',
+            'item:id,user_id,category_id,reference,type,status,title,reported_date,location',
+            'item.category:id,name',
+        ]);
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        if (! empty($filters['q'])) {
+            $search = $filters['q'];
+            $query->where(function ($query) use ($search) {
+                $query->where('claim_ref', 'like', "%{$search}%")
+                    ->orWhere('campus_id', 'like', "%{$search}%")
+                    ->orWhereHas('item', fn ($itemQuery) => $itemQuery->where('title', 'like', "%{$search}%")
+                        ->orWhere('reference', 'like', "%{$search}%"))
+                    ->orWhereHas('user', fn ($userQuery) => $userQuery->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%"));
+            });
+        }
+
+        $claims = $query->latest()->paginate(15)->withQueryString();
+
+        $formatted = $claims->getCollection()->map(fn (Claim $claim) => $this->formatClaimForQueue($claim))->all();
+        $claims->setCollection(collect($formatted));
+
+        if ($request->routeIs('admin.claims.*')) {
+            return view('admin.claims.index', [
+                'claims' => $claims,
+                'statusFilter' => $filters,
+            ]);
+        }
+
+        return view('admin.claims.index', [
+            'claims' => $formatted,
+            'statusFilter' => $filters,
+        ]);
     }
 
-    /**
-     * Staff decision integration is prepared for approval, rejection, and
-     * requests for more information.
-     */
-    public function recordDecision(RecordClaimDecisionRequest $request, string $claim)
+    public function myClaims(Request $request)
     {
-        $this->authorize('reviewClaims');
+        $claims = Claim::with('item:id,reference,title')
+            ->where('user_id', $request->user()->id)
+            ->latest()
+            ->paginate(10);
 
-        abort(501, 'Database-backed claim decisions are not implemented yet.');
+        return view('student.my-claims', ['claims' => $claims]);
     }
 
-    /**
-     * Proof files must be resolved by an opaque identifier through private
-     * storage only after Claim authorization is implemented.
-     */
-    public function proof(string $claim, string $proof)
+    public function show(Claim $claim)
     {
         $this->authorize('viewClaim');
+        $this->authorizeClaimAccess($claim);
+        $claim->load([
+            'user:id,name,email',
+            'item.category:id,name',
+            'reviewer:id,name,email',
+        ]);
 
-        abort(501, 'Authorized private proof retrieval is not implemented yet.');
+        if (request()->routeIs('backend.claims.show') && ! Gate::allows('reviewClaims')) {
+            return view('student.claim-details', [
+                'claim' => [
+                    'id' => $claim->id,
+                    'claim_ref' => $claim->claim_ref,
+                    'item_id' => $claim->item?->id,
+                    'item_ref' => $claim->item?->reference,
+                    'item_title' => $claim->item?->title,
+                    'submitted_at' => $claim->created_at?->format('M d, Y \a\t h:i A'),
+                    'status' => $claim->status,
+                ],
+            ]);
+        }
+
+        $formatted = $this->formatClaimForDetail($claim);
+
+        if (request()->routeIs('admin.claims.*')) {
+            return view('admin.claims.show', ['claim' => $formatted]);
+        }
+
+        return view('admin.claims.show', ['claim' => $formatted]);
+    }
+
+    public function updateStatus(UpdateClaimStatusRequest $request, Claim $claim)
+    {
+        $this->authorize('reviewClaims');
+        $validated = $request->validated();
+
+        try {
+            $newStatus = $this->workflow->transition($claim->status, $validated['status']);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'status' => $exception->getMessage(),
+            ]);
+        }
+
+        DB::transaction(function () use ($claim, $request, $newStatus, $validated) {
+            $claim->update([
+                'status' => $newStatus,
+                'reviewer_note' => $validated['reviewer_note'] ?? $claim->reviewer_note,
+                'reviewer_id' => $request->user()->id,
+            ]);
+        });
+
+        return back()->with('success', 'Claim status updated successfully.');
+    }
+
+    public function recordDecision(RecordClaimDecisionRequest $request, Claim $claim)
+    {
+        $this->authorize('reviewClaims');
+        $validated = $request->validated();
+
+        try {
+            if ($validated['decision'] === 'approve') {
+                $status = $this->workflow->transition(
+                    $claim->status,
+                    ClaimStatusWorkflow::APPROVED
+                );
+            } elseif ($validated['decision'] === 'reject') {
+                $status = $this->workflow->transition(
+                    $claim->status,
+                    ClaimStatusWorkflow::REJECTED
+                );
+            } elseif ($claim->status === ClaimStatusWorkflow::PENDING) {
+                $status = $this->workflow->transition(
+                    ClaimStatusWorkflow::PENDING,
+                    ClaimStatusWorkflow::UNDER_REVIEW
+                );
+            } else {
+                $status = $claim->status;
+            }
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'decision' => $exception->getMessage(),
+            ]);
+        }
+
+        DB::transaction(function () use ($claim, $request, $validated, $status) {
+            $claim->update([
+                'status' => $status,
+                'reviewer_decision' => $validated['decision'],
+                'reviewer_note' => $validated['reviewer_note'] ?? null,
+                'rejection_reason' => $validated['decision'] === 'reject'
+                    ? ($validated['reason'] ?? null)
+                    : null,
+                'reviewed_at' => now(),
+                'reviewer_id' => $request->user()->id,
+            ]);
+        });
+
+        return back()->with('success', 'Claim decision recorded successfully.');
+    }
+
+    public function proof(Claim $claim, string $proof): BinaryFileResponse
+    {
+        $this->authorize('viewClaim');
+        $this->authorizeClaimAccess($claim);
+
+        if (! $claim->proof_image_path
+            || basename($claim->proof_image_path) !== $proof
+            || ! $this->proofService->exists($claim->proof_image_path)) {
+            abort(404);
+        }
+
+        $diskPath = Storage::disk(ClaimProofService::DISK)->path($claim->proof_image_path);
+
+        return response()->file($diskPath);
+    }
+
+    private function assertItemClaimable(Item $item): void
+    {
+        abort_unless($item->status === 'open', 422, 'This item is not open for claims.');
+    }
+
+    private function authorizeClaimAccess(Claim $claim): void
+    {
+        if (Gate::allows('reviewClaims')) {
+            return;
+        }
+
+        abort_unless($claim->user_id === auth()->id(), 403);
+    }
+
+    private function formatClaimForQueue(Claim $claim): array
+    {
+        return [
+            'id' => $claim->id,
+            'claim_ref' => $claim->claim_ref,
+            'item_title' => $claim->item?->title,
+            'item_ref' => $claim->item?->reference,
+            'location' => $claim->item?->location,
+            'claimant_name' => $claim->user?->name,
+            'claimant_id' => $claim->campus_id,
+            'claimant_email' => $claim->user?->email,
+            'evidence_label' => $claim->proof_image_path ? 'Uploaded proof image' : 'No file attached',
+            'submitted_at' => $claim->created_at?->format('M d, Y \a\t h:i A'),
+            'status' => $claim->status,
+        ];
+    }
+
+    private function formatClaimForDetail(Claim $claim): array
+    {
+        $item = $claim->item;
+
+        return [
+            'id' => $claim->id,
+            'claim_ref' => $claim->claim_ref,
+            'item_id' => $item?->id,
+            'item_ref' => $item?->reference,
+            'item_title' => $item?->title,
+            'category' => $item?->category?->name ?? 'Uncategorized',
+            'location' => $item?->location,
+            'item_date' => $item?->reported_date?->format('M d, Y'),
+            'claimant_name' => $claim->user?->name,
+            'claimant_id' => $claim->campus_id,
+            'claimant_email' => $claim->user?->email,
+            'lost_timeframe' => $claim->lost_timeframe,
+            'verification_question' => $item?->verification_question,
+            'submitted_answer' => $claim->verification_answer,
+            'proof_description' => $claim->proof_description,
+            'evidence_label' => $claim->proof_image_path ? 'Uploaded proof image' : 'No file attached',
+            'status' => $claim->status,
+            'reviewer_note' => $claim->reviewer_note,
+            'rejection_reason' => $claim->rejection_reason,
+            'proof_url' => $claim->proof_image_path
+                ? route('backend.claims.proof', [$claim->id, basename($claim->proof_image_path)])
+                : null,
+        ];
     }
 }

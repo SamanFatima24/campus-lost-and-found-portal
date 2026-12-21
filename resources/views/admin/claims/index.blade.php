@@ -4,10 +4,6 @@
 @section('page-title', 'Claim Verification Queue')
 
 @section('content')
-    <div class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-        This queue uses frontend preview data. Search and filters demonstrate the interface only; claims are not loaded from or saved to a database.
-    </div>
-
     <div class="card p-4 sm:p-5">
         <form action="{{ route('admin.claims.index') }}" method="GET" class="grid gap-3 sm:grid-cols-12">
             <div class="sm:col-span-6">

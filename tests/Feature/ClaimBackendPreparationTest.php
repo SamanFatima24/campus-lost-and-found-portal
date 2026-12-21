@@ -9,6 +9,7 @@ use App\Services\ClaimStatusWorkflow;
 use App\Http\Requests\StoreClaimRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
@@ -21,7 +22,7 @@ class ClaimBackendPreparationTest extends TestCase
         $this->post('/backend/claims/items/1')->assertRedirect('/login');
     }
 
-    public function test_authenticated_users_are_denied_by_unconfirmed_claim_capabilities(): void
+    public function test_authenticated_users_can_reach_creation_but_staff_capabilities_remain_denied(): void
     {
         $user = new User();
         $user->forceFill([
@@ -33,10 +34,18 @@ class ClaimBackendPreparationTest extends TestCase
         $this->actingAs($user);
 
         $this->get('/backend/claims')->assertForbidden();
-        $this->post('/backend/claims/items/1')->assertForbidden();
-        $this->get('/backend/claims/1')->assertForbidden();
-        $this->patch('/backend/claims/1/status')->assertForbidden();
-        $this->post('/backend/claims/1/decision')->assertForbidden();
+        $this->post('/backend/claims/items/1')->assertNotFound();
+        $this->get('/backend/claims/1')->assertNotFound();
+        $this->patch('/backend/claims/1/status')->assertNotFound();
+        $this->post('/backend/claims/1/decision')->assertNotFound();
+    }
+
+    public function test_staff_claim_gates_remain_fail_closed(): void
+    {
+        $user = User::factory()->create();
+
+        $this->assertFalse(Gate::forUser($user)->allows('viewClaims'));
+        $this->assertFalse(Gate::forUser($user)->allows('reviewClaims'));
     }
 
     public function test_proof_service_stores_valid_image_on_private_local_disk(): void

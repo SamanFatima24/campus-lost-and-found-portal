@@ -17,7 +17,7 @@
 
         <div class="grid gap-8 lg:grid-cols-12">
             <!-- Claim Form -->
-            <form action="#" method="POST" enctype="multipart/form-data" data-preview-form data-preview-message="Claim verification submitted! Track progress in My Claims (frontend preview)." class="space-y-6 lg:col-span-8">
+            <form action="{{ route('backend.claims.store', $item['id']) }}" method="POST" enctype="multipart/form-data" class="space-y-6 lg:col-span-8">
                 @csrf
 
                 <!-- Step 1: Verification Question -->
@@ -156,7 +156,7 @@
                 <div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs leading-relaxed text-amber-900">
     <p class="font-bold">Privacy Notice</p>
     <p class="mt-1">
-                        This preview does not upload or store submitted information. When backend integration is complete, verification answers and proof files must be restricted to authorized staff.
+                        Verification answers and proof files are private and restricted to authorized campus verification staff.
     </p>
 </div>
             </aside>
