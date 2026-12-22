@@ -65,28 +65,24 @@ class FrontendPagesTest extends TestCase
         string $uri,
         string $expectedText
     ): void {
+        if (str_starts_with($uri, '/admin')) {
+            $this->testUser->forceFill(['role' => User::ROLE_ADMIN])->save();
+        }
+
         $response = $this->get($uri);
 
         $response->assertStatus(200);
         $response->assertSee($expectedText, false);
     }
 
-    public function test_home_page_uses_local_photographs_for_all_demo_items(): void
+    public function test_home_page_displays_database_reports_instead_of_sample_items(): void
     {
         $response = $this->get('/');
 
-        $response->assertOk();
-
-        foreach ([
-            'laptop-sleeve.jpg',
-            'leather-wallet.jpg',
-            'wireless-earbuds.jpg',
-            'metal-keys.jpg',
-            'navy-backpack.jpg',
-            'green-water-bottle.jpg',
-        ] as $photo) {
-            $response->assertSee($photo, false);
-        }
+        $response->assertOk()
+            ->assertSee('Insulated Stainless Steel Water Bottle')
+            ->assertSee('Silver Dell XPS 13')
+            ->assertDontSee('Black Leather Bi-Fold Wallet with University ID');
     }
 
     public function test_my_claims_is_database_backed_and_scoped_to_the_authenticated_user(): void
@@ -167,6 +163,156 @@ class FrontendPagesTest extends TestCase
             ->assertSee('CLM-PAGE-11');
     }
 
+    public function test_my_items_page_displays_the_authenticated_students_database_reports(): void
+    {
+        $response = $this->get('/my-items');
+
+        $response->assertOk()
+            ->assertSee('ITM-2026-0001')
+            ->assertSee('Insulated Stainless Steel Water Bottle')
+            ->assertSee('Accessories')
+            ->assertSee('Central Library')
+            ->assertSee('Open')
+            ->assertSee('ITM-2026-0002')
+            ->assertSee('Silver Dell XPS 13')
+            ->assertSee('Found')
+            ->assertSee('action="'.route('items.update', 1).'"', false)
+            ->assertSee('name="status" value="returned"', false)
+            ->assertDontSee('data-preview-form');
+    }
+
+    public function test_my_items_page_shows_an_empty_state_for_a_student_without_reports(): void
+    {
+        $studentWithoutItems = User::factory()->create();
+        $response = $this->actingAs($studentWithoutItems)->get('/my-items');
+
+        $response->assertOk()
+            ->assertSee('You have not submitted any lost or found item reports yet.')
+            ->assertDontSee('Insulated Stainless Steel Water Bottle')
+            ->assertDontSee('Silver Dell XPS 13');
+    }
+
+    public function test_my_items_page_does_not_show_another_students_reports(): void
+    {
+        $anotherStudent = User::factory()->create();
+        Item::create([
+            'user_id' => $anotherStudent->id,
+            'category_id' => Category::firstOrFail()->id,
+            'reference' => 'ITM-OTHER-STUDENT',
+            'type' => 'lost',
+            'status' => 'open',
+            'title' => 'Private report from another student',
+            'reported_date' => now()->toDateString(),
+            'location' => 'Main Auditorium',
+            'description' => 'This report belongs to another student.',
+        ]);
+
+        $response = $this->get('/my-items');
+
+        $response->assertOk()
+            ->assertSee('Insulated Stainless Steel Water Bottle')
+            ->assertDontSee('Private report from another student')
+            ->assertDontSee('ITM-OTHER-STUDENT');
+
+        $response->assertViewHas('myItems', function ($items) {
+            return $items->count() === 2
+                && $items->every(fn (Item $item) => $item->user_id === $this->testUser->id);
+        });
+    }
+
+    public function test_student_dashboard_counts_and_recent_records_are_scoped_to_the_authenticated_user(): void
+    {
+        $ownItem = Item::findOrFail(1);
+        Item::create([
+            'user_id' => $this->testUser->id,
+            'category_id' => Category::firstOrFail()->id,
+            'reference' => 'ITM-DASH-RETURNED',
+            'type' => 'lost',
+            'status' => 'returned',
+            'title' => 'Returned item belonging to current user',
+            'reported_date' => now()->toDateString(),
+            'location' => 'Main Library',
+            'description' => 'A returned dashboard test item.',
+        ]);
+        $otherUser = User::factory()->create();
+        $otherItem = Item::create([
+            'user_id' => $otherUser->id,
+            'category_id' => Category::firstOrFail()->id,
+            'reference' => 'ITM-OTHER-0001',
+            'type' => 'found',
+            'status' => 'returned',
+            'title' => 'Other user private dashboard item',
+            'reported_date' => now()->toDateString(),
+            'location' => 'Private location',
+            'description' => 'Not owned by the authenticated user.',
+        ]);
+
+        foreach ([
+            ['CLM-DASH-PENDING', $this->testUser->id, $ownItem->id, 'pending'],
+            ['CLM-DASH-REVIEW', $this->testUser->id, $ownItem->id, 'under_review'],
+            ['CLM-DASH-APPROVED', $this->testUser->id, $ownItem->id, 'approved'],
+            ['CLM-DASH-OTHER', $otherUser->id, $otherItem->id, 'pending'],
+        ] as [$claimRef, $userId, $itemId, $status]) {
+            Claim::create([
+                'claim_ref' => $claimRef,
+                'user_id' => $userId,
+                'item_id' => $itemId,
+                'verification_answer' => 'private verification answer',
+                'campus_id' => 'CS-DASH-0001',
+                'lost_timeframe' => 'Yesterday',
+                'proof_description' => 'Dashboard test proof',
+                'status' => $status,
+            ]);
+        }
+
+        $response = $this->get('/dashboard');
+
+        $response->assertOk()
+            ->assertSee('Total Reports')
+            ->assertSee('Items Found')
+            ->assertSee('Active Claims')
+            ->assertSee('Claim Approved')
+            ->assertSee('CLM-DASH-APPROVED')
+            ->assertDontSee('Other user private dashboard item')
+            ->assertDontSee('CLM-DASH-OTHER')
+            ->assertDontSee('Pickup Code');
+
+        $response->assertViewHas('stats', function (array $stats) {
+            return $stats === [
+                'total_reports' => 3,
+                'active_claims' => 2,
+                'items_found' => 1,
+                'returned' => 1,
+            ];
+        });
+        $response->assertViewHas('myItems', fn ($items) => $items->count() === 3);
+        $response->assertViewHas('myClaims', fn ($claims) => $claims->count() === 2);
+    }
+
+    public function test_student_dashboard_shows_empty_states_and_zero_counts_for_user_without_records(): void
+    {
+        $userWithoutRecords = User::factory()->create();
+        $response = $this->actingAs($userWithoutRecords)->get('/dashboard');
+
+        $response->assertOk()
+            ->assertSee('You have not reported any items yet.')
+            ->assertSee('You have not submitted any ownership claims yet.')
+            ->assertSee('No pickup information yet')
+            ->assertDontSee('Claim Approved')
+            ->assertDontSee('Insulated Stainless Steel Water Bottle');
+
+        $response->assertViewHas('stats', function (array $stats) {
+            return $stats === [
+                'total_reports' => 0,
+                'active_claims' => 0,
+                'items_found' => 0,
+                'returned' => 0,
+            ];
+        });
+        $response->assertViewHas('myItems', fn ($items) => $items->isEmpty());
+        $response->assertViewHas('myClaims', fn ($claims) => $claims->isEmpty());
+    }
+
     public static function frontendRoutesProvider(): array
     {
         return [
@@ -182,7 +328,7 @@ class FrontendPagesTest extends TestCase
             'register' => ['/register', 'Create your campus account'],
             'forgot password' => ['/forgot-password', 'Reset your password'],
             'reset password' => ['/reset-password/preview-token', 'Choose a new password'],
-            'student dashboard' => ['/dashboard', 'Welcome back, Saman Fatima'],
+            'student dashboard' => ['/dashboard', 'Welcome back,'],
             'student my items' => ['/my-items', 'My Reported Items'],
             'student my claims' => ['/my-claims', 'My Ownership Claims'],
             'student profile' => ['/profile', 'Profile & Notification Settings'],
@@ -192,7 +338,7 @@ class FrontendPagesTest extends TestCase
             'admin items empty' => ['/admin/items?q=nonexistent123', 'No items match your current filter criteria.'],
             'admin categories' => ['/admin/categories', 'Item Categories Management'],
             'admin users' => ['/admin/users', 'Campus Users Directory'],
-            'admin users filtered' => ['/admin/users?role=Admin', 'Campus Security Desk'],
+            'admin users filtered' => ['/admin/users?role=Admin', 'Campus Users Directory'],
         ];
     }
 }

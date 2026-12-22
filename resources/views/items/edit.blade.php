@@ -18,7 +18,7 @@
             <x-status-badge :status="$item['status']" />
         </div>
 
-        <form action="#" method="POST" enctype="multipart/form-data" data-preview-form data-preview-message="Item report changes saved (frontend preview)." class="space-y-6">
+        <form action="{{ route('items.update', $item['id']) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
 
@@ -38,6 +38,9 @@
                             <option value="lost" @selected(old('type', $item['type']) === 'lost')>Lost</option>
                             <option value="found" @selected(old('type', $item['type']) === 'found')>Found</option>
                         </select>
+                        @error('type')
+                            <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div>
@@ -47,6 +50,9 @@
                             <option value="claimed" @selected(old('status', $item['status']) === 'claimed')>Claim In Progress</option>
                             <option value="returned" @selected(old('status', $item['status']) === 'returned')>Returned / Resolved</option>
                         </select>
+                        @error('status')
+                            <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div>
@@ -56,6 +62,9 @@
                                 <option value="{{ $cat['slug'] }}" @selected(old('category_id', $item['category_slug']) === $cat['slug'])>{{ $cat['name'] }}</option>
                             @endforeach
                         </select>
+                        @error('category_id')
+                            <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div>
@@ -65,6 +74,9 @@
                                 <option value="{{ $loc }}" @selected(old('location', $item['location']) === $loc)>{{ $loc }}</option>
                             @endforeach
                         </select>
+                        @error('location')
+                            <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="sm:col-span-2">
@@ -92,6 +104,9 @@
                     </div>
                     <input id="edit-image" type="file" name="image" accept="image/*" class="sr-only">
                 </label>
+                @error('image')
+                    <p class="mt-2 text-xs font-medium text-rose-600">{{ $message }}</p>
+                @enderror
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-3">

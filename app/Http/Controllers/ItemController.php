@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Item;
+use App\Services\ClaimStatusWorkflow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -12,6 +13,11 @@ use Illuminate\Validation\Rule;
 
 class ItemController extends Controller
 {
+    private const ACTIVE_CLAIM_STATUSES = [
+        ClaimStatusWorkflow::PENDING,
+        ClaimStatusWorkflow::UNDER_REVIEW,
+    ];
+
     private const LOCATIONS = [
         'Central Library',
         'Engineering Block A',
@@ -33,9 +39,12 @@ class ItemController extends Controller
             'sort' => ['nullable', Rule::in(['newest', 'oldest'])],
         ]);
 
-        $query = Item::with(['category', 'user']);
+        $query = Item::with('category')
+            ->withCount([
+                'claims as claims_count' => fn ($query) => $query->whereIn('status', self::ACTIVE_CLAIM_STATUSES),
+            ]);
 
-        if (!empty($filters['q'])) {
+        if (! empty($filters['q'])) {
             $search = $filters['q'];
 
             $query->where(function ($q) use ($search) {
@@ -46,21 +55,21 @@ class ItemController extends Controller
             });
         }
 
-        if (!empty($filters['type'])) {
+        if (! empty($filters['type'])) {
             $query->where('type', $filters['type']);
         }
 
-        if (!empty($filters['category'])) {
+        if (! empty($filters['category'])) {
             $query->whereHas('category', function ($q) use ($filters) {
                 $q->where('slug', $filters['category']);
             });
         }
 
-        if (!empty($filters['location'])) {
+        if (! empty($filters['location'])) {
             $query->where('location', $filters['location']);
         }
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
@@ -128,7 +137,7 @@ class ItemController extends Controller
                 $item = Item::create([
                     'user_id' => $request->user()->id,
                     'category_id' => $categoryId,
-                    'reference' => 'TEMP-' . Str::uuid(),
+                    'reference' => 'TEMP-'.Str::uuid(),
                     'type' => $validated['type'],
                     'status' => 'open',
                     'title' => $validated['title'],
@@ -142,8 +151,8 @@ class ItemController extends Controller
                 ]);
 
                 $item->update([
-                    'reference' => 'ITM-' . now()->year . '-'
-                        . str_pad($item->id, 4, '0', STR_PAD_LEFT),
+                    'reference' => 'ITM-'.now()->year.'-'
+                        .str_pad($item->id, 4, '0', STR_PAD_LEFT),
                 ]);
 
                 return $item;
@@ -163,9 +172,15 @@ class ItemController extends Controller
 
     public function show(Item $item)
     {
-        $item->load(['category', 'user']);
+        $item->load('category')
+            ->loadCount([
+                'claims as claims_count' => fn ($query) => $query->whereIn('status', self::ACTIVE_CLAIM_STATUSES),
+            ]);
 
         $relatedItems = Item::with('category')
+            ->withCount([
+                'claims as claims_count' => fn ($query) => $query->whereIn('status', self::ACTIVE_CLAIM_STATUSES),
+            ])
             ->where('id', '!=', $item->id)
             ->where('category_id', $item->category_id)
             ->latest()
@@ -184,7 +199,10 @@ class ItemController extends Controller
     {
         abort_unless(auth()->id() === $item->user_id, 403);
 
-        $item->load('category');
+        $item->load('category')
+            ->loadCount([
+                'claims as claims_count' => fn ($query) => $query->whereIn('status', self::ACTIVE_CLAIM_STATUSES),
+            ]);
 
         return view('items.edit', [
             'item' => $this->formatItem($item),
@@ -225,7 +243,7 @@ class ItemController extends Controller
         if ($request->hasFile('image')) {
             $newImagePath = $request->file('image')->store('items', 'public');
 
-            if (!$newImagePath) {
+            if (! $newImagePath) {
                 throw new \RuntimeException('Unable to store the uploaded image.');
             }
 
@@ -253,13 +271,27 @@ class ItemController extends Controller
 
     public function destroy(Item $item)
     {
-        abort_unless(auth()->id() === $item->user_id, 403);
+        $imagePath = DB::transaction(function () use ($item): ?string {
+            $lockedItem = Item::query()
+                ->lockForUpdate()
+                ->findOrFail($item->getKey());
 
-        if ($item->image_path) {
-            Storage::disk('public')->delete($item->image_path);
+            abort_unless(auth()->id() === $lockedItem->user_id, 403);
+            abort_if(
+                $lockedItem->claims()->exists(),
+                409,
+                'An item with submitted claims cannot be deleted.'
+            );
+
+            $imagePath = $lockedItem->image_path;
+            $lockedItem->delete();
+
+            return $imagePath;
+        });
+
+        if ($imagePath) {
+            Storage::disk('public')->delete($imagePath);
         }
-
-        $item->delete();
 
         return redirect()
             ->route('items.index')
@@ -277,7 +309,6 @@ class ItemController extends Controller
     {
         return [
             'id' => $item->id,
-            'user_id' => $item->user_id,
             'reference' => $item->reference,
             'type' => $item->type,
             'status' => $item->status,
@@ -287,13 +318,13 @@ class ItemController extends Controller
             'location' => $item->location,
             'specific_spot' => $item->specific_spot,
             'date' => $item->reported_date?->format('M d, Y'),
-            'reporter' => $item->user?->name ?? 'Verified Campus Member',
             'description' => $item->description,
             'image' => $item->image_path
                 ? Storage::disk('public')->url($item->image_path)
                 : null,
             'verification_required' => filled($item->verification_question),
-            'claims_count' => 0,
+            'claims_count' => $item->getAttribute('claims_count')
+                ?? $item->claims()->whereIn('status', self::ACTIVE_CLAIM_STATUSES)->count(),
             'desk_location' => 'Student Union, Room 104',
         ];
     }

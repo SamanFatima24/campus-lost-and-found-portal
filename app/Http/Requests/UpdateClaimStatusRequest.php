@@ -19,7 +19,10 @@ class UpdateClaimStatusRequest extends FormRequest
             'status' => [
                 'required',
                 'string',
-                Rule::in(ClaimStatusWorkflow::statuses()),
+                Rule::in([
+                    ClaimStatusWorkflow::PENDING,
+                    ClaimStatusWorkflow::UNDER_REVIEW,
+                ]),
             ],
             'reviewer_note' => [
                 'nullable',

@@ -9,7 +9,7 @@
     $location = is_array($item) ? ($item['location'] ?? 'Campus') : ($item->location ?? 'Campus');
     $date = is_array($item) ? ($item['date'] ?? 'Today') : ($item->date ?? 'Today');
     $description = is_array($item) ? ($item['description'] ?? '') : ($item->description ?? '');
-    $reference = is_array($item) ? ($item['reference'] ?? 'ITM-2026-0001') : ($item->reference ?? 'ITM-2026-0001');
+    $reference = is_array($item) ? ($item['reference'] ?? '—') : ($item->reference ?? '—');
     $verificationRequired = is_array($item) ? ($item['verification_required'] ?? false) : ($item->verification_required ?? false);
 @endphp
 

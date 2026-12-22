@@ -19,6 +19,13 @@
             <p class="mt-1 text-sm text-slate-500">Item Ref: {{ $claim['item_ref'] ?? 'Unavailable' }}</p>
             <p class="mt-4 text-sm text-slate-600">Submitted {{ $claim['submitted_at'] }}</p>
 
+            @if ($claim['reviewer_decision'] === 'more_info' && filled($claim['reviewer_note']))
+                <div class="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                    <p class="text-xs font-bold tracking-wider text-amber-900 uppercase">Additional information requested</p>
+                    <p class="mt-1.5 text-sm text-amber-900">{{ $claim['reviewer_note'] }}</p>
+                </div>
+            @endif
+
             <div class="mt-6">
                 <a href="{{ route('student.my-claims') }}" class="text-xs font-semibold text-smiu-maroon-700 hover:text-smiu-maroon-800">&larr; Back to My Claims</a>
             </div>

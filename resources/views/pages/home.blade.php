@@ -78,30 +78,30 @@
                                 <p class="text-lg font-bold text-white">Recovery & Desk Metrics</p>
                             </div>
                             <span class="rounded-full bg-heritage-green-400/20 px-2.5 py-1 text-xs font-semibold text-heritage-green-200">
-                                Desk Open
+                                Live Data
                             </span>
                         </div>
 
                         <div class="mt-5 grid grid-cols-2 gap-4">
                             <div class="rounded-lg bg-white/10 p-4">
-                                <p class="text-xs text-smiu-maroon-200">Active Found Items</p>
-                                <p class="mt-1 text-2xl font-bold tabular-nums">{{ $stats['found_count'] ?? 34 }}</p>
-                                <p class="mt-1 text-[11px] text-heritage-green-300">Ready for verification</p>
+                                <p class="text-xs text-smiu-maroon-200">Found Reports</p>
+                                <p class="mt-1 text-2xl font-bold tabular-nums">{{ $stats['found_count'] ?? 0 }}</p>
+                                <p class="mt-1 text-[11px] text-heritage-green-300">Reports marked found</p>
                             </div>
                             <div class="rounded-lg bg-white/10 p-4">
-                                <p class="text-xs text-smiu-maroon-200">Active Lost Reports</p>
-                                <p class="mt-1 text-2xl font-bold tabular-nums">{{ $stats['lost_count'] ?? 21 }}</p>
-                                <p class="mt-1 text-[11px] text-rose-200">Across 7 campus zones</p>
+                                <p class="text-xs text-smiu-maroon-200">Lost Reports</p>
+                                <p class="mt-1 text-2xl font-bold tabular-nums">{{ $stats['lost_count'] ?? 0 }}</p>
+                                <p class="mt-1 text-[11px] text-rose-200">Reports marked lost</p>
                             </div>
                             <div class="rounded-lg bg-white/10 p-4">
-                                <p class="text-xs text-smiu-maroon-200">Returned This Term</p>
-                                <p class="mt-1 text-2xl font-bold tabular-nums">{{ $stats['returned_count'] ?? 148 }}</p>
+                                <p class="text-xs text-smiu-maroon-200">Returned Reports</p>
+                                <p class="mt-1 text-2xl font-bold tabular-nums">{{ $stats['returned_count'] ?? 0 }}</p>
                                 <p class="mt-1 text-[11px] text-smiu-maroon-200">Verified handovers</p>
                             </div>
                             <div class="rounded-lg bg-white/10 p-4">
-                                <p class="text-xs text-smiu-maroon-200">Avg. Claim Review</p>
-                                <p class="mt-1 text-2xl font-bold tabular-nums">&lt; 4 hrs</p>
-                                <p class="mt-1 text-[11px] text-smiu-maroon-200">Mon–Sat desk hours</p>
+                                <p class="text-xs text-smiu-maroon-200">Categories</p>
+                                <p class="mt-1 text-2xl font-bold tabular-nums">{{ $stats['category_count'] }}</p>
+                                <p class="mt-1 text-[11px] text-smiu-maroon-200">Available to browse</p>
                             </div>
                         </div>
 
@@ -127,7 +127,7 @@
         </div>
 
         <div class="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            @foreach ($categories as $category)
+            @forelse ($categories as $category)
                 <a href="{{ route('items.index', ['category' => $category['slug']]) }}"
                    class="card group flex flex-col justify-between p-4 transition hover:-translate-y-0.5 hover:border-smiu-maroon-300 hover:shadow-md">
                     <div class="flex items-center justify-between">
@@ -158,7 +158,11 @@
                     </div>
                     <p class="mt-4 text-sm font-semibold text-slate-900 group-hover:text-smiu-maroon-700">{{ $category['name'] }}</p>
                 </a>
-            @endforeach
+            @empty
+                <p class="col-span-full rounded-xl border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">
+                    No categories are available right now.
+                </p>
+            @endforelse
         </div>
     </section>
 
@@ -176,9 +180,13 @@
         </div>
 
         <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            @foreach ($recentItems as $item)
+            @forelse ($recentItems as $item)
                 <x-item-card :item="$item" />
-            @endforeach
+            @empty
+                <p class="col-span-full rounded-xl border border-slate-200 bg-white px-4 py-8 text-center text-sm text-slate-500">
+                    No lost or found reports have been submitted yet.
+                </p>
+            @endforelse
         </div>
     </section>
 

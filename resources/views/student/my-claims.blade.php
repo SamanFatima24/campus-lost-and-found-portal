@@ -51,6 +51,9 @@
                                     Item Ref: {{ $claim->item?->reference ?? 'Unavailable' }}
                                     • Submitted {{ $claim->created_at?->format('M d, Y') }}
                                 </p>
+                                @if ($claim->reviewer_decision === 'more_info')
+                                    <p class="mt-1 text-xs font-semibold text-amber-700">Staff requested additional information.</p>
+                                @endif
                             </div>
                             <a href="{{ route('backend.claims.show', $claim) }}" class="text-xs font-semibold text-smiu-maroon-700 hover:text-smiu-maroon-800">View claim details &rarr;</a>
                         </div>

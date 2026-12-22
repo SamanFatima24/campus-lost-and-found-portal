@@ -40,7 +40,7 @@ class ClaimBackendPreparationTest extends TestCase
         $this->post('/backend/claims/1/decision')->assertNotFound();
     }
 
-    public function test_staff_claim_gates_remain_fail_closed(): void
+    public function test_student_claim_gates_are_denied(): void
     {
         $user = User::factory()->create();
 

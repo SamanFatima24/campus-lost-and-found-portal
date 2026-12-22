@@ -4,6 +4,16 @@
 @section('page-title', 'Claim Verification Review: ' . $claim['claim_ref'])
 
 @section('content')
+    @if ($errors->any())
+        <x-alert type="error" title="Please review the claim decision">
+            <ul class="mt-1 list-disc pl-4 text-xs">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </x-alert>
+    @endif
+
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <a href="{{ route('admin.claims.index') }}" class="text-xs font-semibold text-smiu-maroon-700 hover:text-smiu-maroon-800">&larr; Back to Verification Queue</a>
         <div class="flex items-center gap-2">
@@ -102,6 +112,7 @@
         </section>
     </div>
 
+    @if (in_array($claim['status'], ['pending', 'under_review'], true))
     <!-- Verification Checklist & Admin Decision -->
     <div class="mt-6 grid gap-6 lg:grid-cols-12">
         <div class="card p-6 lg:col-span-5">
@@ -140,39 +151,36 @@
             </div>
         </form>
     </div>
+    @else
+        <div class="card mt-6 p-6 text-sm text-slate-600">
+            This claim has been finalized and cannot receive another decision.
+        </div>
+    @endif
 @endsection
 
 @push('modals')
-    <x-modal id="proof-preview-modal" title="Claimant Proof Attachment" subtitle="{{ $claim['evidence_label'] }}">
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-600">
-            <p class="font-semibold text-slate-800">Attachment Preview Placeholder</p>
-            <p class="mt-1">Uploaded receipt / ownership photo from {{ $claim['claimant_name'] }} renders here once connected to backend storage.</p>
-        </div>
-        <div class="mt-5 flex justify-end">
-            <button type="button" data-modal-close class="btn-primary text-xs">Close Preview</button>
-        </div>
-    </x-modal>
-
-    <x-modal id="reject-claim-modal" title="Reject Ownership Claim?" subtitle="{{ $claim['claim_ref'] }} — {{ $claim['claimant_name'] }}">
-        <form action="{{ route('backend.claims.decision', $claim['id']) }}" method="POST" class="space-y-4">
-            @csrf
-            <input type="hidden" name="decision" value="reject">
-            <div>
-                <label for="reject-reason" class="form-label">Reason for Rejection</label>
-                <select id="reject-reason" name="reason" class="form-select">
-                    <option>Verification answer did not match item record</option>
-                    <option>Insufficient ownership proof provided</option>
-                    <option>Duplicate or conflicting verified claim</option>
-                </select>
-            </div>
-            <div>
-                <label for="reject-note" class="form-label">Message to Claimant</label>
-                <textarea id="reject-note" name="reviewer_note" rows="3" class="form-input" placeholder="Explain clearly what did not match or how to appeal at the desk."></textarea>
-            </div>
-            <div class="flex justify-end gap-2">
-                <button type="button" data-modal-close class="btn-secondary text-xs">Cancel</button>
-                <button type="submit" class="btn-danger text-xs">Confirm Rejection</button>
-            </div>
-        </form>
-    </x-modal>
+    @if (in_array($claim['status'], ['pending', 'under_review'], true))
+        <x-modal id="reject-claim-modal" title="Reject Ownership Claim?" subtitle="{{ $claim['claim_ref'] }} — {{ $claim['claimant_name'] }}">
+            <form action="{{ route('backend.claims.decision', $claim['id']) }}" method="POST" class="space-y-4">
+                @csrf
+                <input type="hidden" name="decision" value="reject">
+                <div>
+                    <label for="reject-reason" class="form-label">Reason for Rejection</label>
+                    <select id="reject-reason" name="reason" class="form-select">
+                        <option>Verification answer did not match item record</option>
+                        <option>Insufficient ownership proof provided</option>
+                        <option>Duplicate or conflicting verified claim</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="reject-note" class="form-label">Message to Claimant</label>
+                    <textarea id="reject-note" name="reviewer_note" rows="3" class="form-input" placeholder="Explain clearly what did not match or how to appeal at the desk."></textarea>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" data-modal-close class="btn-secondary text-xs">Cancel</button>
+                    <button type="submit" class="btn-danger text-xs">Confirm Rejection</button>
+                </div>
+            </form>
+        </x-modal>
+    @endif
 @endpush

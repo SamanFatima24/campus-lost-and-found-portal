@@ -31,7 +31,7 @@ class ClaimController extends Controller
         $this->authorize('createClaim');
         $this->assertItemClaimable($item);
 
-        $item->load(['category', 'user']);
+        $item->load('category');
 
         return view('claims.create', [
             'item' => [
@@ -57,16 +57,8 @@ class ClaimController extends Controller
         $user = $request->user();
         abort_if($item->user_id === $user->id, 403, 'You cannot claim an item that you reported.');
 
-        $activeStatuses = [ClaimStatusWorkflow::PENDING, ClaimStatusWorkflow::UNDER_REVIEW];
-        $duplicate = Claim::where('user_id', $user->id)
-            ->where('item_id', $item->id)
-            ->whereIn('status', $activeStatuses)
-            ->exists();
-
-        if ($duplicate) {
-            throw ValidationException::withMessages([
-                'verification_answer' => 'You already have an active claim for this item.',
-            ]);
+        if ($this->hasActiveClaim($user->id, $item->id)) {
+            $this->throwDuplicateClaimValidation();
         }
 
         $validated = $request->validated();
@@ -81,10 +73,20 @@ class ClaimController extends Controller
 
         try {
             $claim = DB::transaction(function () use ($request, $item, $user, $validated, $proofPath) {
+                $lockedItem = Item::query()
+                    ->lockForUpdate()
+                    ->findOrFail($item->getKey());
+                $this->assertItemClaimable($lockedItem);
+                abort_if($lockedItem->user_id === $user->id, 403, 'You cannot claim an item that you reported.');
+
+                if ($this->hasActiveClaim($user->id, $lockedItem->id)) {
+                    $this->throwDuplicateClaimValidation();
+                }
+
                 $claim = Claim::create([
                     'claim_ref' => 'TEMP-'.Str::uuid(),
                     'user_id' => $user->id,
-                    'item_id' => $item->id,
+                    'item_id' => $lockedItem->id,
                     'verification_answer' => $validated['verification_answer'],
                     'campus_id' => $validated['campus_id'],
                     'lost_timeframe' => $validated['lost_timeframe'],
@@ -193,6 +195,10 @@ class ClaimController extends Controller
                     'item_title' => $claim->item?->title,
                     'submitted_at' => $claim->created_at?->format('M d, Y \a\t h:i A'),
                     'status' => $claim->status,
+                    'reviewer_decision' => $claim->reviewer_decision,
+                    'reviewer_note' => $claim->reviewer_decision === 'more_info'
+                        ? $claim->reviewer_note
+                        : null,
                 ],
             ]);
         }
@@ -236,42 +242,67 @@ class ClaimController extends Controller
         $validated = $request->validated();
 
         try {
-            if ($validated['decision'] === 'approve') {
-                $status = $this->workflow->transition(
-                    $claim->status,
-                    ClaimStatusWorkflow::APPROVED
-                );
-            } elseif ($validated['decision'] === 'reject') {
-                $status = $this->workflow->transition(
-                    $claim->status,
-                    ClaimStatusWorkflow::REJECTED
-                );
-            } elseif ($claim->status === ClaimStatusWorkflow::PENDING) {
-                $status = $this->workflow->transition(
-                    ClaimStatusWorkflow::PENDING,
-                    ClaimStatusWorkflow::UNDER_REVIEW
-                );
-            } else {
-                $status = $claim->status;
-            }
+            DB::transaction(function () use ($claim, $request, $validated): void {
+                $lockedClaim = Claim::query()
+                    ->lockForUpdate()
+                    ->findOrFail($claim->getKey());
+                $item = null;
+
+                if ($validated['decision'] === 'approve') {
+                    $status = $this->workflow->transition(
+                        $lockedClaim->status,
+                        ClaimStatusWorkflow::APPROVED
+                    );
+                    $item = $lockedClaim->item()
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    if ($item->type !== 'found' || $item->status !== 'open') {
+                        throw ValidationException::withMessages([
+                            'decision' => 'This item is no longer available for approval.',
+                        ]);
+                    }
+                } elseif ($validated['decision'] === 'reject') {
+                    $status = $this->workflow->transition(
+                        $lockedClaim->status,
+                        ClaimStatusWorkflow::REJECTED
+                    );
+                } else {
+                    if (! in_array($lockedClaim->status, [
+                        ClaimStatusWorkflow::PENDING,
+                        ClaimStatusWorkflow::UNDER_REVIEW,
+                    ], true)) {
+                        throw new InvalidArgumentException('More information can only be requested for an active claim.');
+                    }
+
+                    $status = $lockedClaim->status === ClaimStatusWorkflow::PENDING
+                        ? $this->workflow->transition(
+                            ClaimStatusWorkflow::PENDING,
+                            ClaimStatusWorkflow::UNDER_REVIEW
+                        )
+                        : $lockedClaim->status;
+                }
+
+                $lockedClaim->update([
+                    'status' => $status,
+                    'reviewer_decision' => $validated['decision'],
+                    'reviewer_note' => $validated['reviewer_note'] ?? null,
+                    'rejection_reason' => $validated['decision'] === 'reject'
+                        ? ($validated['reason'] ?? null)
+                        : null,
+                    'reviewed_at' => now(),
+                    'reviewer_id' => $request->user()->id,
+                ]);
+
+                if ($item !== null) {
+                    $item->update(['status' => 'claimed']);
+                }
+            });
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages([
                 'decision' => $exception->getMessage(),
             ]);
         }
-
-        DB::transaction(function () use ($claim, $request, $validated, $status) {
-            $claim->update([
-                'status' => $status,
-                'reviewer_decision' => $validated['decision'],
-                'reviewer_note' => $validated['reviewer_note'] ?? null,
-                'rejection_reason' => $validated['decision'] === 'reject'
-                    ? ($validated['reason'] ?? null)
-                    : null,
-                'reviewed_at' => now(),
-                'reviewer_id' => $request->user()->id,
-            ]);
-        });
 
         return back()->with('success', 'Claim decision recorded successfully.');
     }
@@ -294,7 +325,30 @@ class ClaimController extends Controller
 
     private function assertItemClaimable(Item $item): void
     {
-        abort_unless($item->status === 'open', 422, 'This item is not open for claims.');
+        abort_unless(
+            $item->type === 'found' && $item->status === 'open',
+            422,
+            'This item is not available for ownership claims.'
+        );
+    }
+
+    private function hasActiveClaim(int $userId, int $itemId): bool
+    {
+        return Claim::query()
+            ->where('user_id', $userId)
+            ->where('item_id', $itemId)
+            ->whereIn('status', [
+                ClaimStatusWorkflow::PENDING,
+                ClaimStatusWorkflow::UNDER_REVIEW,
+            ])
+            ->exists();
+    }
+
+    private function throwDuplicateClaimValidation(): never
+    {
+        throw ValidationException::withMessages([
+            'verification_answer' => 'You already have an active claim for this item.',
+        ]);
     }
 
     private function authorizeClaimAccess(Claim $claim): void

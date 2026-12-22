@@ -162,6 +162,7 @@ class ClaimPreviewTest extends TestCase
         $details->assertOk();
         $details->assertDontSee('A secret blue Linux sticker', false);
         $details->assertSee("Claimant's Verification Answer", false);
+        $details->assertDontSee('Attachment Preview Placeholder');
     }
 
     public function test_admin_claim_queue_supports_database_filters_and_empty_state(): void

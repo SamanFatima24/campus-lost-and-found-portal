@@ -5,12 +5,9 @@
 
 @php
     $isStudentArea = request()->routeIs('student.*', 'claims.*', 'items.create', 'items.edit');
-    $currentUserName = auth()->check()
-        ? auth()->user()->name
-        : ($previewUser['name'] ?? 'Saman Fatima');
-    $currentUserEmail = auth()->check()
-        ? auth()->user()->email
-        : ($previewUser['email'] ?? 'saman.fatima@campus.edu');
+    $currentUser = auth()->user();
+    $currentUserName = $currentUser?->name ?? '';
+    $currentUserEmail = $currentUser?->email ?? '';
 @endphp
 
 <header class="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
@@ -93,9 +90,12 @@
                             </a>
                         </div>
                         <div class="border-t border-slate-100 pt-1.5">
-                            <a href="{{ route('login') }}" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50">
+                            <form action="{{ route('logout') }}" method="POST">
+                                @csrf
+                                <button type="submit" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50">
                                 Sign Out
-                            </a>
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>
@@ -134,8 +134,15 @@
             <a href="{{ route('admin.dashboard') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('admin.*') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Admin Desk</a>
         </nav>
         <div class="mt-4 flex items-center gap-2 border-t border-slate-100 pt-4">
-            <a href="{{ route('login') }}" class="btn-secondary flex-1 py-2 text-xs">Sign in</a>
-            <a href="{{ route('register') }}" class="btn-primary flex-1 py-2 text-xs">Register</a>
+            @auth
+                <form action="{{ route('logout') }}" method="POST" class="flex-1">
+                    @csrf
+                    <button type="submit" class="btn-secondary w-full py-2 text-xs">Sign out</button>
+                </form>
+            @else
+                <a href="{{ route('login') }}" class="btn-secondary flex-1 py-2 text-xs">Sign in</a>
+                <a href="{{ route('register') }}" class="btn-primary flex-1 py-2 text-xs">Register</a>
+            @endauth
         </div>
     </div>
 </header>

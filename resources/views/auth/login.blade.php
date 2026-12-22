@@ -9,6 +9,10 @@
             <p class="mt-1.5 text-sm text-slate-600">Use your campus email and password to manage reports and ownership claims.</p>
         </div>
 
+        @if (session('status'))
+            <x-alert type="success" :message="session('status')" class="mt-5" />
+        @endif
+
         @if ($errors->any())
             <x-alert type="error" title="Please check your credentials" class="mt-5">
                 <ul class="mt-1 list-disc pl-4 text-xs">
@@ -19,7 +23,7 @@
             </x-alert>
         @endif
 
-        <form action="#" method="POST" data-preview-form data-preview-message="Login form validated (frontend preview). Redirecting via Student Portal link." class="mt-6 space-y-5">
+        <form action="{{ route('login.store') }}" method="POST" class="mt-6 space-y-5">
             @csrf
 
             <div>
