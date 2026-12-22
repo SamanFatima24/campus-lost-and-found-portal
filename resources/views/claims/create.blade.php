@@ -17,7 +17,7 @@
 
         <div class="grid gap-8 lg:grid-cols-12">
             <!-- Claim Form -->
-            <form action="#" method="POST" enctype="multipart/form-data" data-preview-form data-preview-message="Claim verification submitted! Track progress in My Claims (frontend preview)." class="space-y-6 lg:col-span-8">
+            <form action="{{ route('backend.claims.store', $item['id']) }}" method="POST" enctype="multipart/form-data" class="space-y-6 lg:col-span-8">
                 @csrf
 
                 <!-- Step 1: Verification Question -->
@@ -32,6 +32,8 @@
                                   name="verification_answer"
                                   rows="3"
                                   required
+                                  minlength="2"
+                                  maxlength="1000"
                                   placeholder="Provide the exact answer known only to the owner..."
                                   class="form-input bg-white @error('verification_answer') border-rose-500 @enderror">{{ old('verification_answer') }}</textarea>
                         @error('verification_answer')
@@ -47,14 +49,15 @@
                     <div class="grid gap-5 sm:grid-cols-2">
                         <div>
                             <label for="claim-campus-id" class="form-label">Your Student / Staff ID <span class="text-rose-600">*</span></label>
-                            <input id="claim-campus-id" type="text" name="campus_id" value="{{ old('campus_id') }}" required placeholder="e.g. CS-2026-0419" class="form-input @error('campus_id') border-rose-500 @enderror">
+                            <input id="claim-campus-id" type="text" name="campus_id" value="{{ old('campus_id') }}" required maxlength="50" placeholder="e.g. CS-2026-0419" class="form-input @error('campus_id') border-rose-500 @enderror" aria-describedby="campus-id-help">
                             @error('campus_id')
                                 <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
                             @enderror
+                            <p id="campus-id-help" class="mt-1 text-[11px] text-slate-500">Format only. Staff will verify your physical campus ID separately.</p>
                         </div>
                         <div>
                             <label for="claim-lost-date" class="form-label">Approximate Date & Time Lost <span class="text-rose-600">*</span></label>
-                            <input id="claim-lost-date" type="text" name="lost_timeframe" value="{{ old('lost_timeframe') }}" required placeholder="e.g. Dec 2 around 2:30 PM" class="form-input @error('lost_timeframe') border-rose-500 @enderror">
+                            <input id="claim-lost-date" type="text" name="lost_timeframe" value="{{ old('lost_timeframe') }}" required minlength="5" maxlength="255" placeholder="e.g. Dec 2 around 2:30 PM" class="form-input @error('lost_timeframe') border-rose-500 @enderror">
                             @error('lost_timeframe')
                                 <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
                             @enderror
@@ -67,6 +70,8 @@
                                   name="proof_description"
                                   rows="4"
                                   required
+                                  minlength="10"
+                                  maxlength="3000"
                                   placeholder="Include serial/IMEI last 4 digits, brand/model variant, scratches, accessories, or exact items inside..."
                                   class="form-input @error('proof_description') border-rose-500 @enderror">{{ old('proof_description') }}</textarea>
                         @error('proof_description')
@@ -88,19 +93,32 @@
                                     <button type="button" data-upload-clear class="font-semibold text-rose-600">Remove</button>
                                 </div>
                             </div>
-                            <input id="claim-evidence" type="file" name="proof_image" accept="image/*" class="sr-only">
+                            <input id="claim-evidence" type="file" name="proof_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="sr-only">
                         </label>
+                        @error('proof_image')
+                            <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
 
                 <!-- Step 3: Declaration -->
                 <div class="card p-6">
                     <label class="flex items-start gap-3 text-xs leading-relaxed text-slate-600">
-                        <input type="checkbox" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
+                        <input
+    type="checkbox"
+    name="declaration_accepted"
+    value="1"
+    required
+    @checked(old('declaration_accepted'))
+    class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600"
+>
                         <span>
                             I declare that this item belongs to me and understand that submitting false ownership claims violates university conduct policy. I will present my physical Campus ID upon pickup.
                         </span>
                     </label>
+                    @error('declaration_accepted')
+                        <p class="mt-2 text-xs font-medium text-rose-600">{{ $message }}</p>
+                    @enderror
 
                     <div class="mt-5 flex flex-wrap items-center justify-end gap-3">
                         <a href="{{ route('items.show', $item['id']) }}" class="btn-secondary">Back to Item</a>
@@ -136,9 +154,11 @@
                 </div>
 
                 <div class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs leading-relaxed text-amber-900">
-                    <p class="font-bold">Privacy & Review SLA</p>
-                    <p class="mt-1">Your answers and proof images are encrypted at rest and reviewed strictly by authorized Campus Desk staff within 4 business hours.</p>
-                </div>
+    <p class="font-bold">Privacy Notice</p>
+    <p class="mt-1">
+                        Verification answers and proof files are private and restricted to authorized campus verification staff.
+    </p>
+</div>
             </aside>
         </div>
     </div>

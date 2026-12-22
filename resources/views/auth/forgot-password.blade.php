@@ -9,7 +9,13 @@
             <p class="mt-1.5 text-sm text-slate-600">Enter your campus email address and we will send you a secure password reset link.</p>
         </div>
 
-        <form action="#" method="POST" data-preview-form data-preview-message="Password reset link request previewed." class="mt-6 space-y-5">
+        @if (session('status'))
+            <x-alert type="success" title="Check your email" class="mt-5">
+                {{ session('status') }}
+            </x-alert>
+        @endif
+
+        <form action="{{ route('password.email') }}" method="POST" class="mt-6 space-y-5">
             @csrf
 
             <div>
@@ -27,7 +33,6 @@
 
         <div class="mt-6 flex items-center justify-between text-xs">
             <a href="{{ route('login') }}" class="font-semibold text-smiu-maroon-700 hover:text-smiu-maroon-800">&larr; Back to sign in</a>
-            <a href="{{ route('password.reset', 'preview-token') }}" class="text-slate-500 hover:text-slate-700">Preview reset form &rarr;</a>
         </div>
     </div>
 @endsection

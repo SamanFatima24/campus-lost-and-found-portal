@@ -14,7 +14,7 @@
             <p class="mt-1 text-sm text-slate-600">Provide clear location and appearance details. Private verification details stay hidden from public listings.</p>
         </div>
 
-        <form action="#" method="POST" enctype="multipart/form-data" data-preview-form data-preview-message="Item report validated and submitted (frontend preview)." class="space-y-6">
+        <form action="{{ route('items.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
 
             <!-- Report Type Selector -->

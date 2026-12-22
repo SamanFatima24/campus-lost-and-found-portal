@@ -9,7 +9,17 @@
             <p class="mt-1.5 text-sm text-slate-600">Register with your student or staff details to report items and claim belongings.</p>
         </div>
 
-        <form action="#" method="POST" data-preview-form data-preview-message="Registration form submitted (frontend preview mode)." class="mt-6 space-y-4">
+        @if ($errors->any())
+            <x-alert type="error" title="Please check your registration details" class="mt-5">
+                <ul class="mt-1 list-disc pl-4 text-xs">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </x-alert>
+        @endif
+
+        <form action="{{ route('register.store') }}" method="POST" class="mt-6 space-y-4">
             @csrf
 
             <div>
@@ -67,7 +77,7 @@
             </div>
 
             <label class="flex items-start gap-2.5 pt-1 text-xs leading-relaxed text-slate-600">
-                <input type="checkbox" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
+                <input type="checkbox" name="terms" value="1" required class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
                 <span>I confirm my campus identity details are accurate and agree to abide by the Campus Lost & Found claim verification policy.</span>
             </label>
 

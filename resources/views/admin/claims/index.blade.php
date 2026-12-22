@@ -41,6 +41,10 @@
            class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {{ ($statusFilter['status'] ?? '') === 'pending' ? 'bg-amber-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50' }}">
             Pending Review
         </a>
+        <a href="{{ route('admin.claims.index', array_filter(['status' => 'under_review', 'q' => $statusFilter['q'] ?? null])) }}"
+           class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {{ ($statusFilter['status'] ?? '') === 'under_review' ? 'bg-sky-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50' }}">
+            Under Review
+        </a>
         <a href="{{ route('admin.claims.index', array_filter(['status' => 'approved', 'q' => $statusFilter['q'] ?? null])) }}"
            class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition {{ ($statusFilter['status'] ?? '') === 'approved' ? 'bg-heritage-green-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50' }}">
             Approved
@@ -59,7 +63,7 @@
                         <th class="px-6 py-3.5">Claim Ref</th>
                         <th class="px-6 py-3.5">Found Item</th>
                         <th class="px-6 py-3.5">Claimant</th>
-                        <th class="px-6 py-3.5">Proof Match</th>
+                        <th class="px-6 py-3.5">Proof Attachment</th>
                         <th class="px-6 py-3.5">Submitted</th>
                         <th class="px-6 py-3.5">Status</th>
                         <th class="px-6 py-3.5 text-right">Review</th>

@@ -4,6 +4,16 @@
 @section('page-title', 'Claim Verification Review: ' . $claim['claim_ref'])
 
 @section('content')
+    @if ($errors->any())
+        <x-alert type="error" title="Please review the claim decision">
+            <ul class="mt-1 list-disc pl-4 text-xs">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </x-alert>
+    @endif
+
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <a href="{{ route('admin.claims.index') }}" class="text-xs font-semibold text-smiu-maroon-700 hover:text-smiu-maroon-800">&larr; Back to Verification Queue</a>
         <div class="flex items-center gap-2">
@@ -14,7 +24,7 @@
 
     <!-- Side-by-Side Verification Comparison -->
     <div class="grid gap-6 lg:grid-cols-12">
-        <!-- Left: Recorded Item & Hidden Verification Key -->
+        <!-- Left: Recorded Item and Public Verification Prompt -->
         <section class="card p-6 lg:col-span-6">
             <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div>
@@ -43,13 +53,20 @@
                 </div>
             </dl>
 
-            <div class="mt-5 rounded-xl border border-smiu-maroon-200 bg-smiu-maroon-50/70 p-4">
-                <p class="text-[11px] font-bold tracking-wider text-smiu-maroon-800 uppercase">Hidden Verification Prompt & Answer</p>
-                <p class="mt-2 text-xs font-semibold text-slate-800">Prompt: "{{ $claim['verification_question'] }}"</p>
-                <p class="mt-1.5 rounded-lg bg-white px-3 py-2 text-sm font-bold text-smiu-maroon-950 ring-1 ring-smiu-maroon-200">
-                    Expected Secret: {{ $claim['expected_answer'] }}
-                </p>
-            </div>
+<div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
+    <p class="text-[11px] font-bold tracking-wider text-amber-900 uppercase">
+        Verification Prompt
+    </p>
+
+    <p class="mt-2 text-sm text-slate-800">
+        {{ $claim['verification_question'] }}
+    </p>
+
+    <p class="mt-2 text-xs text-amber-800">
+        Expected answer is kept confidential and is not displayed.
+    </p>
+</div>
+
         </section>
 
         <!-- Right: Claimant Submission & Evidence -->
@@ -86,11 +103,16 @@
                     <p class="font-semibold text-slate-900">Uploaded Proof Attachment</p>
                     <p class="text-slate-500">{{ $claim['evidence_label'] }}</p>
                 </div>
-                <button type="button" data-modal-open="proof-preview-modal" class="btn-secondary py-1.5 text-xs">Inspect Attachment</button>
+                @if ($claim['proof_url'])
+                    <a href="{{ $claim['proof_url'] }}" target="_blank" class="btn-secondary py-1.5 text-xs">Inspect Attachment</a>
+                @else
+                    <button type="button" disabled class="btn-secondary py-1.5 text-xs">No Attachment</button>
+                @endif
             </div>
         </section>
     </div>
 
+    @if (in_array($claim['status'], ['pending', 'under_review'], true))
     <!-- Verification Checklist & Admin Decision -->
     <div class="mt-6 grid gap-6 lg:grid-cols-12">
         <div class="card p-6 lg:col-span-5">
@@ -98,69 +120,67 @@
             <p class="mt-1 text-xs text-slate-500">Confirm all criteria before authorizing handover.</p>
             <div class="mt-4 space-y-3 text-sm text-slate-700">
                 <label class="flex items-start gap-2.5">
-                    <input type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600" checked>
+                    <input type="checkbox" form="claim-decision-form" name="checklist[verification_answer_match]" value="1" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
                     <span>Verification answer matches the recorded private item detail</span>
                 </label>
                 <label class="flex items-start gap-2.5">
-                    <input type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600" checked>
-                    <span>Campus ID & university email belong to an active student/staff member</span>
+                    <input type="checkbox" form="claim-decision-form" name="checklist[physical_campus_id_verified]" value="1" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
+                    <span>Claimant's physical Campus ID was inspected and matched the university record</span>
                 </label>
                 <label class="flex items-start gap-2.5">
-                    <input type="checkbox" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
+                    <input type="checkbox" form="claim-decision-form" name="checklist[proof_correlated]" value="1" class="mt-0.5 h-4 w-4 rounded border-slate-300 text-smiu-maroon-700 focus:ring-smiu-maroon-600">
                     <span>Supporting receipt/photo or serial digits corroborated</span>
                 </label>
             </div>
         </div>
 
-        <form action="#" method="POST" data-preview-form data-preview-message="Verification decision recorded (frontend preview)." class="card p-6 lg:col-span-7">
+        <form id="claim-decision-form" action="{{ route('backend.claims.decision', $claim['id']) }}" method="POST" class="card p-6 lg:col-span-7">
             @csrf
             <h3 class="text-sm font-bold text-slate-900">Record Verification Decision</h3>
             <div class="mt-4 space-y-4">
                 <div>
                     <label for="decision-note" class="form-label">Reviewer Note / Pickup Instructions</label>
-                    <textarea id="decision-note" name="reviewer_note" rows="3" placeholder="e.g. Verified serial suffix and sticker details. Ready for pickup at Student Union Room 104 with physical Campus ID." class="form-input"></textarea>
+                    <textarea id="decision-note" name="reviewer_note" rows="3" maxlength="3000" placeholder="e.g. Verified serial suffix and sticker details. Ready for pickup at Student Union Room 104 with physical Campus ID." class="form-input">{{ old('reviewer_note') }}</textarea>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-end gap-2.5 pt-2">
-                    <button type="button" data-modal-open="reject-claim-modal" class="btn-danger text-xs">Reject Claim</button>
-                    <button type="submit" name="decision" value="more_info" data-preview-action-message="More information requested from claimant (frontend preview)." data-preview-tone="warning" class="btn-secondary text-xs">Request More Info</button>
-                    <button type="submit" name="decision" value="approve" data-preview-action-message="Claim approved and Pickup Code generated (frontend preview)." data-preview-tone="success" class="btn-success text-xs">Approve & Issue Pickup Code</button>
+                    <button type="button" data-modal-open="reject-claim-modal" class="btn-danger text-xs">Reject</button>
+                    <button type="submit" name="decision" value="more_info" class="btn-secondary text-xs">Request More Info</button>
+                    <button type="submit" name="decision" value="approve" class="btn-success text-xs">Approve</button>
                 </div>
             </div>
         </form>
     </div>
+    @else
+        <div class="card mt-6 p-6 text-sm text-slate-600">
+            This claim has been finalized and cannot receive another decision.
+        </div>
+    @endif
 @endsection
 
 @push('modals')
-    <x-modal id="proof-preview-modal" title="Claimant Proof Attachment" subtitle="{{ $claim['evidence_label'] }}">
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-600">
-            <p class="font-semibold text-slate-800">Attachment Preview Placeholder</p>
-            <p class="mt-1">Uploaded receipt / ownership photo from {{ $claim['claimant_name'] }} renders here once connected to backend storage.</p>
-        </div>
-        <div class="mt-5 flex justify-end">
-            <button type="button" data-modal-close class="btn-primary text-xs">Close Preview</button>
-        </div>
-    </x-modal>
-
-    <x-modal id="reject-claim-modal" title="Reject Ownership Claim?" subtitle="{{ $claim['claim_ref'] }} — {{ $claim['claimant_name'] }}">
-        <form action="#" method="POST" data-preview-form data-preview-message="Claim rejection recorded (frontend preview)." class="space-y-4">
-            @csrf
-            <div>
-                <label for="reject-reason" class="form-label">Reason for Rejection</label>
-                <select id="reject-reason" name="reason" class="form-select">
-                    <option>Verification answer did not match item record</option>
-                    <option>Insufficient ownership proof provided</option>
-                    <option>Duplicate or conflicting verified claim</option>
-                </select>
-            </div>
-            <div>
-                <label for="reject-note" class="form-label">Message to Claimant</label>
-                <textarea id="reject-note" name="note" rows="3" class="form-input" placeholder="Explain clearly what did not match or how to appeal at the desk."></textarea>
-            </div>
-            <div class="flex justify-end gap-2">
-                <button type="button" data-modal-close class="btn-secondary text-xs">Cancel</button>
-                <button type="submit" class="btn-danger text-xs">Confirm Rejection</button>
-            </div>
-        </form>
-    </x-modal>
+    @if (in_array($claim['status'], ['pending', 'under_review'], true))
+        <x-modal id="reject-claim-modal" title="Reject Ownership Claim?" subtitle="{{ $claim['claim_ref'] }} — {{ $claim['claimant_name'] }}">
+            <form action="{{ route('backend.claims.decision', $claim['id']) }}" method="POST" class="space-y-4">
+                @csrf
+                <input type="hidden" name="decision" value="reject">
+                <div>
+                    <label for="reject-reason" class="form-label">Reason for Rejection</label>
+                    <select id="reject-reason" name="reason" class="form-select">
+                        <option>Verification answer did not match item record</option>
+                        <option>Insufficient ownership proof provided</option>
+                        <option>Duplicate or conflicting verified claim</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="reject-note" class="form-label">Message to Claimant</label>
+                    <textarea id="reject-note" name="reviewer_note" rows="3" class="form-input" placeholder="Explain clearly what did not match or how to appeal at the desk."></textarea>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" data-modal-close class="btn-secondary text-xs">Cancel</button>
+                    <button type="submit" class="btn-danger text-xs">Confirm Rejection</button>
+                </div>
+            </form>
+        </x-modal>
+    @endif
 @endpush

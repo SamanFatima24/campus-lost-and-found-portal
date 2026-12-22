@@ -1,16 +1,29 @@
 <?php
 
+use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\ItemModerationController;
+use App\Http\Controllers\Admin\LocalEmailLinksController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\ClaimController;
+use App\Http\Controllers\ItemController;
+use App\Http\Controllers\ProfileController;
+use App\Models\Category;
+use App\Models\Claim;
+use App\Models\Item;
+use App\Models\User;
+use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 /*
 |--------------------------------------------------------------------------
-| Frontend-Only Preview Routes & Sample Data
+| Portal Routes
 |--------------------------------------------------------------------------
-| Temporary preview routes for demonstrating all Blade views without
-| modifying controllers, models, migrations, or the database.
-| To integrate real backend controllers later, remove the require line in
-| routes/web.php and delete this file.
+| Public, authenticated, and administrative portal pages and actions.
 */
 
 $sampleCategories = [
@@ -232,251 +245,369 @@ $sampleClaims = [
     ],
 ];
 
-Route::get('/', function () use ($sampleCategories, $sampleItems) {
+// Public Home Route
+Route::get('/', function () {
+    $categories = Category::query()
+        ->withCount('items')
+        ->orderBy('name')
+        ->get()
+        ->map(fn (Category $category) => [
+            'slug' => $category->slug,
+            'name' => $category->name,
+            'count' => $category->items_count,
+        ]);
+
+    $recentItems = Item::query()
+        ->with('category')
+        ->latest('reported_date')
+        ->latest('id')
+        ->take(6)
+        ->get()
+        ->map(fn (Item $item) => [
+            'id' => $item->id,
+            'reference' => $item->reference,
+            'type' => $item->type,
+            'status' => $item->status,
+            'title' => $item->title,
+            'category' => $item->category?->name ?? 'Uncategorized',
+            'location' => $item->location,
+            'date' => $item->reported_date?->format('M d, Y'),
+            'description' => $item->description,
+            'image' => $item->image_path
+                ? Storage::disk('public')->url($item->image_path)
+                : null,
+            'verification_required' => filled($item->verification_question),
+        ]);
+
     return view('pages.home', [
-        'categories' => $sampleCategories,
-        'recentItems' => $sampleItems,
+        'categories' => $categories,
+        'recentItems' => $recentItems,
         'stats' => [
-            'found_count' => 34,
-            'lost_count' => 21,
-            'returned_count' => 148,
+            'found_count' => Item::query()->where('type', 'found')->count(),
+            'lost_count' => Item::query()->where('type', 'lost')->count(),
+            'returned_count' => Item::query()->where('status', 'returned')->count(),
+            'category_count' => $categories->count(),
         ],
     ]);
 })->name('home');
 
-Route::get('/items', function (Request $request) use ($sampleCategories, $sampleLocations, $sampleItems) {
-    $filters = $request->only(['q', 'type', 'category', 'location', 'status', 'sort']);
+// Items & Search Backend Routes
+Route::get('/items', [ItemController::class, 'index'])
+    ->name('items.index');
 
-    $filtered = collect($sampleItems)->filter(function ($item) use ($filters) {
-        if (! empty($filters['q'])) {
-            $q = strtolower($filters['q']);
-            $haystack = strtolower($item['title'].' '.$item['description'].' '.$item['reference'].' '.$item['location']);
-            if (! str_contains($haystack, $q)) {
-                return false;
-            }
-        }
-        if (! empty($filters['type']) && $item['type'] !== $filters['type']) {
-            return false;
-        }
-        if (! empty($filters['category']) && $item['category_slug'] !== $filters['category']) {
-            return false;
-        }
-        if (! empty($filters['location']) && $item['location'] !== $filters['location']) {
-            return false;
-        }
-        if (! empty($filters['status']) && $item['status'] !== $filters['status']) {
-            return false;
-        }
-        return true;
-    })->values();
+Route::get('/items/create', [ItemController::class, 'create'])
+    ->middleware(['auth', 'email.verified.when.required'])
+    ->name('items.create');
 
-    if (($filters['sort'] ?? 'newest') === 'oldest') {
-        $filtered = $filtered->reverse()->values();
-    }
+Route::post('/items', [ItemController::class, 'store'])
+    ->middleware(['auth', 'email.verified.when.required', 'throttle:item-reports'])
+    ->name('items.store');
 
-    $perPage = 6;
-    $totalItems = $filtered->count();
-    $totalPages = max(1, (int) ceil($totalItems / $perPage));
-    $currentPage = min($totalPages, max(1, (int) $request->query('page', 1)));
-    $paged = $filtered->forPage($currentPage, $perPage)->values()->all();
+Route::get('/items/{item}/edit', [ItemController::class, 'edit'])
+    ->middleware(['auth', 'email.verified.when.required'])
+    ->name('items.edit');
 
-    return view('items.index', [
-        'items' => $paged,
-        'categories' => $sampleCategories,
-        'locations' => $sampleLocations,
-        'filters' => $filters,
-        'pagination' => [
-            'current' => $currentPage,
-            'total_pages' => $totalPages,
-            'total_items' => $totalItems,
-        ],
-    ]);
-})->name('items.index');
+Route::put('/items/{item}', [ItemController::class, 'update'])
+    ->middleware(['auth', 'email.verified.when.required'])
+    ->name('items.update');
 
-Route::get('/items/create', function (Request $request) use ($sampleCategories, $sampleLocations) {
-    return view('items.create', [
-        'categories' => $sampleCategories,
-        'locations' => $sampleLocations,
-        'defaultType' => in_array($request->query('type'), ['lost', 'found'], true) ? $request->query('type') : 'lost',
-    ]);
-})->name('items.create');
+Route::delete('/items/{item}', [ItemController::class, 'destroy'])
+    ->middleware(['auth', 'email.verified.when.required'])
+    ->name('items.destroy');
 
-Route::get('/items/{id}', function ($id) use ($sampleItems) {
-    $item = collect($sampleItems)->firstWhere('id', (int) $id) ?? $sampleItems[0];
-    $related = collect($sampleItems)->where('id', '!=', $item['id'])->take(3)->values()->all();
+Route::get('/items/{item}', [ItemController::class, 'show'])
+    ->name('items.show');
 
-    return view('items.show', [
-        'item' => $item,
-        'relatedItems' => $related,
-    ]);
-})->name('items.show');
-
-Route::get('/items/{id}/edit', function ($id) use ($sampleItems, $sampleCategories, $sampleLocations) {
-    $item = collect($sampleItems)->firstWhere('id', (int) $id) ?? $sampleItems[0];
-
-    return view('items.edit', [
-        'item' => $item,
-        'categories' => $sampleCategories,
-        'locations' => $sampleLocations,
-    ]);
-})->name('items.edit');
-
-Route::get('/items/{id}/claim', function ($id) use ($sampleItems) {
-    $item = collect($sampleItems)->firstWhere('id', (int) $id) ?? $sampleItems[0];
-
-    return view('claims.create', [
-        'item' => $item,
-    ]);
-})->name('claims.create');
+// Claims Submission Route
+Route::get('/items/{item}/claim', [ClaimController::class, 'create'])
+    ->middleware('auth')
+    ->middleware('can:createClaim')
+    ->middleware('email.verified.when.required')
+    ->name('claims.create');
 
 // Authentication Views
 Route::view('/login', 'auth.login')->name('login');
 Route::view('/register', 'auth.register')->name('register');
+Route::post('/login', [AuthenticatedSessionController::class, 'store'])
+    ->middleware(['guest', 'throttle:6,1'])
+    ->name('login.store');
+Route::post('/register', [RegisteredUserController::class, 'store'])
+    ->middleware(['guest', 'throttle:6,1'])
+    ->name('register.store');
+
+Route::get('/email/verify', function (Request $request) {
+    return view('auth.verify-email', [
+        'status' => $request->session()->get('status'),
+    ]);
+})->middleware('auth')->name('verification.notice');
+
+Route::get('/email/verify/{id}/{hash}', function (EmailVerificationRequest $request) {
+    if (! $request->hasValidSignature()) {
+        return redirect()
+            ->route('verification.notice')
+            ->with('error', 'This verification link is invalid or expired. Request a new link to continue.');
+    }
+
+    $request->fulfill();
+
+    return redirect()
+        ->intended(route('student.dashboard'))
+        ->with('success', 'Your email address has been verified.');
+})->middleware(['auth', 'throttle:6,1'])->name('verification.verify');
+
+Route::post('/email/verification-notification', function (Request $request) {
+    $user = $request->user();
+
+    if ($user->hasVerifiedEmail()) {
+        return redirect()
+            ->intended(route('student.dashboard'))
+            ->with('status', 'email-already-verified');
+    }
+
+    $user->sendEmailVerificationNotification();
+
+    return back()->with('status', 'verification-link-sent');
+})->middleware(['auth', 'throttle:6,1'])->name('verification.send');
+
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('logout');
 Route::view('/forgot-password', 'auth.forgot-password')->name('password.request');
-Route::get('/reset-password/{token}', fn ($token) => view('auth.reset-password', ['token' => $token]))->name('password.reset');
+Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])
+    ->middleware('throttle:6,1')
+    ->name('password.email');
+Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])
+    ->name('password.reset');
+Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])
+    ->middleware('throttle:6,1')
+    ->name('password.update');
 
 // Student Portal Views
-Route::get('/dashboard', function () use ($sampleStudent, $sampleItems, $sampleClaims) {
+Route::get('/dashboard', function (Request $request) {
+    $user = $request->user();
+
+    if ($user) {
+        $itemsQuery = Item::query()->where('user_id', $user->id);
+        $claimsQuery = Claim::query()->where('user_id', $user->id);
+
+        $stats = [
+            'total_reports' => (clone $itemsQuery)->count(),
+            'active_claims' => (clone $claimsQuery)->whereIn('status', ['pending', 'under_review'])->count(),
+            'items_found' => (clone $itemsQuery)->where('type', 'found')->count(),
+            'returned' => (clone $itemsQuery)->where('status', 'returned')->count(),
+        ];
+
+        $myItems = $itemsQuery
+            ->latest('reported_date')
+            ->latest('id')
+            ->take(3)
+            ->get();
+        $myClaims = $claimsQuery
+            ->with('item')
+            ->latest()
+            ->latest('id')
+            ->take(2)
+            ->get();
+        $approvedPickup = (clone $claimsQuery)
+            ->with('item')
+            ->where('status', 'approved')
+            ->latest()
+            ->first();
+    } else {
+        $stats = [
+            'total_reports' => 0,
+            'active_claims' => 0,
+            'items_found' => 0,
+            'returned' => 0,
+        ];
+        $myItems = collect();
+        $myClaims = collect();
+        $approvedPickup = null;
+    }
+
     return view('student.dashboard', [
-        'student' => $sampleStudent,
-        'stats' => [
-            'my_lost' => 2,
-            'my_found' => 1,
-            'active_claims' => 2,
-            'returned' => 1,
-        ],
-        'approvedPickup' => [
-            'item_title' => $sampleClaims[0]['item_title'],
-            'claim_ref' => $sampleClaims[0]['claim_ref'],
-            'pickup_code' => $sampleClaims[0]['pickup_code'],
-            'desk' => 'Student Union Room 104',
-        ],
-        'myItems' => array_slice($sampleItems, 0, 3),
-        'myClaims' => array_slice($sampleClaims, 0, 2),
+        'stats' => $stats,
+        'approvedPickup' => $approvedPickup,
+        'myItems' => $myItems,
+        'myClaims' => $myClaims,
     ]);
-})->name('student.dashboard');
+})->middleware(['auth', 'email.verified.when.required'])->name('student.dashboard');
 
-Route::get('/my-items', function () use ($sampleItems) {
+Route::get('/my-items', function (Request $request) {
+    $myItems = Item::query()
+        ->with('category')
+        ->withCount('claims')
+        ->where('user_id', $request->user()->id)
+        ->latest('reported_date')
+        ->latest('id')
+        ->get();
+
     return view('student.my-items', [
-        'myItems' => array_slice($sampleItems, 0, 4),
+        'myItems' => $myItems,
     ]);
-})->name('student.my-items');
+})->middleware(['auth', 'email.verified.when.required'])->name('student.my-items');
 
-Route::get('/my-claims', function () use ($sampleClaims) {
-    return view('student.my-claims', [
-        'myClaims' => $sampleClaims,
-    ]);
-})->name('student.my-claims');
+Route::get('/my-claims', [ClaimController::class, 'myClaims'])
+    ->middleware(['auth', 'email.verified.when.required'])
+    ->name('student.my-claims');
 
-Route::get('/profile', function () use ($sampleStudent) {
-    return view('student.profile', [
-        'student' => $sampleStudent,
-    ]);
-})->name('student.profile');
+Route::get('/profile', [ProfileController::class, 'show'])
+    ->middleware(['auth', 'email.verified.when.required'])
+    ->name('student.profile');
+Route::put('/profile', [ProfileController::class, 'update'])
+    ->middleware(['auth', 'email.verified.when.required'])
+    ->name('student.profile.update');
+Route::put('/profile/password', [ProfileController::class, 'updatePassword'])
+    ->middleware(['auth', 'email.verified.when.required'])
+    ->name('student.password.update');
 
 // Admin & Verification Portal Views
-Route::get('/admin', function () use ($sampleClaims, $sampleCategories) {
+Route::get('/admin', function () {
+    $totalItems = Item::query()->count();
+
+    $recentItems = Item::query()
+        ->with('category:id,name')
+        ->select(['id', 'category_id', 'reference', 'type', 'status', 'title', 'reported_date', 'location'])
+        ->latest('reported_date')
+        ->latest('id')
+        ->take(5)
+        ->get()
+        ->map(fn (Item $item) => [
+            'id' => $item->id,
+            'reference' => $item->reference,
+            'title' => $item->title,
+            'category' => $item->category?->name ?? 'Uncategorized',
+            'type' => $item->type,
+            'status' => $item->status,
+            'location' => $item->location,
+            'reported_date' => $item->reported_date?->format('M d, Y'),
+        ]);
+
+    $recentClaims = Claim::query()
+        ->with('item:id,reference,title')
+        ->whereIn('status', ['pending', 'under_review'])
+        ->latest()
+        ->latest('id')
+        ->take(5)
+        ->get()
+        ->map(fn (Claim $claim) => [
+            'id' => $claim->id,
+            'claim_ref' => $claim->claim_ref,
+            'item_title' => $claim->item?->title ?? 'Item unavailable',
+            'item_ref' => $claim->item?->reference ?? '—',
+            'status' => $claim->status,
+            'submitted_at' => $claim->created_at?->format('M d, Y'),
+        ]);
+
+    $categoryBreakdown = Category::query()
+        ->withCount('items')
+        ->orderBy('name')
+        ->get()
+        ->map(fn (Category $category) => [
+            'name' => $category->name,
+            'count' => $category->items_count,
+            'percent' => $totalItems > 0
+                ? (int) round($category->items_count / $totalItems * 100)
+                : 0,
+        ]);
+
     return view('admin.dashboard', [
         'stats' => [
-            'pending_claims' => 6,
-            'open_found' => 34,
-            'open_lost' => 21,
-            'returned_month' => 42,
+            'pending_claims' => Claim::query()->where('status', 'pending')->count(),
+            'found_reports' => Item::query()->where('type', 'found')->count(),
+            'lost_reports' => Item::query()->where('type', 'lost')->count(),
+            'registered_users' => User::query()->count(),
         ],
-        'recentClaims' => $sampleClaims,
-        'categoryBreakdown' => array_map(fn ($cat) => [
-            'name' => $cat['name'],
-            'count' => $cat['count'],
-            'percent' => min(100, $cat['count'] * 6),
-        ], $sampleCategories),
+        'recentItems' => $recentItems,
+        'recentClaims' => $recentClaims,
+        'categoryBreakdown' => $categoryBreakdown,
     ]);
-})->name('admin.dashboard');
+})->middleware(['auth', 'can:accessAdmin', 'email.verified.when.required'])->name('admin.dashboard');
 
-Route::get('/admin/claims', function (Request $request) use ($sampleClaims) {
-    $statusFilter = $request->only(['q', 'status']);
+Route::get('/admin/claims', [ClaimController::class, 'index'])
+    ->middleware(['auth', 'can:viewClaims', 'can:reviewClaims', 'email.verified.when.required'])
+    ->name('admin.claims.index');
 
-    $claims = collect($sampleClaims)->filter(function ($claim) use ($statusFilter) {
-        if (! empty($statusFilter['status']) && $claim['status'] !== $statusFilter['status']) {
-            return false;
-        }
-        if (! empty($statusFilter['q'])) {
-            $q = strtolower($statusFilter['q']);
-            $haystack = strtolower($claim['claim_ref'].' '.$claim['item_title'].' '.$claim['claimant_name'].' '.$claim['claimant_id']);
-            if (! str_contains($haystack, $q)) {
-                return false;
-            }
-        }
-        return true;
-    })->values()->all();
+Route::get('/admin/claims/{claim}', [ClaimController::class, 'show'])
+    ->middleware(['auth', 'can:viewClaim', 'can:reviewClaims', 'email.verified.when.required'])
+    ->name('admin.claims.show');
 
-    return view('admin.claims.index', [
-        'claims' => $claims,
-        'statusFilter' => $statusFilter,
-    ]);
-})->name('admin.claims.index');
+Route::get('/admin/items', [ItemModerationController::class, 'index'])
+    ->middleware(['auth', 'can:accessAdmin', 'email.verified.when.required'])
+    ->name('admin.items.index');
 
-Route::get('/admin/claims/{id}', function ($id) use ($sampleClaims) {
-    $claim = collect($sampleClaims)->firstWhere('id', (int) $id) ?? $sampleClaims[1];
+Route::patch('/admin/items/{item}/status', [ItemModerationController::class, 'updateStatus'])
+    ->middleware(['auth', 'can:accessAdmin', 'email.verified.when.required'])
+    ->name('admin.items.status.update');
 
-    return view('admin.claims.show', [
-        'claim' => $claim,
-    ]);
-})->name('admin.claims.show');
-
-Route::get('/admin/items', function (Request $request) use ($sampleItems, $sampleCategories) {
-    $items = collect($sampleItems)->filter(function ($item) use ($request) {
-        if ($request->filled('type') && $item['type'] !== $request->query('type')) {
-            return false;
-        }
-        if ($request->filled('category') && $item['category_slug'] !== $request->query('category')) {
-            return false;
-        }
-        if ($request->filled('status') && $item['status'] !== $request->query('status')) {
-            return false;
-        }
-        if ($request->filled('q')) {
-            $q = strtolower($request->query('q'));
-            if (! str_contains(strtolower($item['title'].' '.$item['reference']), $q)) {
-                return false;
-            }
-        }
-        return true;
-    })->values()->all();
-
-    return view('admin.items.index', [
-        'items' => $items,
-        'categories' => $sampleCategories,
-    ]);
-})->name('admin.items.index');
-
-Route::get('/admin/categories', function () use ($sampleCategories) {
-    return view('admin.categories.index', [
-        'categories' => $sampleCategories,
-    ]);
-})->name('admin.categories.index');
+Route::middleware(['auth', 'can:accessAdmin', 'email.verified.when.required'])
+    ->prefix('admin/categories')
+    ->name('admin.categories.')
+    ->group(function () {
+        Route::get('/', [CategoryController::class, 'index'])->name('index');
+        Route::post('/', [CategoryController::class, 'store'])->name('store');
+        Route::put('/{category}', [CategoryController::class, 'update'])->name('update');
+        Route::delete('/{category}', [CategoryController::class, 'destroy'])->name('destroy');
+    });
 
 Route::get('/admin/users', function (Request $request) {
-    $allUsers = [
-        ['name' => 'Saman Fatima', 'email' => 'saman.fatima@campus.edu', 'campus_id' => 'CS-2026-0419', 'role' => 'Student', 'reports' => 3, 'claims' => 2],
-        ['name' => 'Areeba Tariq', 'email' => 'areeba.tariq@campus.edu', 'campus_id' => 'CS-2025-0211', 'role' => 'Student', 'reports' => 1, 'claims' => 1],
-        ['name' => 'Bilal Ahmed', 'email' => 'bilal.lab@campus.edu', 'campus_id' => 'STF-2021-0044', 'role' => 'Staff', 'reports' => 9, 'claims' => 0],
-        ['name' => 'Campus Security Desk', 'email' => 'lostfound@campus.edu', 'campus_id' => 'ADM-0001', 'role' => 'Admin', 'reports' => 18, 'claims' => 0],
-    ];
+    $filters = $request->validate([
+        'q' => ['nullable', 'string', 'max:255'],
+        'role' => [
+            'nullable',
+            'string',
+            Rule::in([
+                'Student',
+                'Staff',
+                'Admin',
+                User::ROLE_STUDENT,
+                User::ROLE_STAFF,
+                User::ROLE_ADMIN,
+            ]),
+        ],
+    ]);
 
-    $users = collect($allUsers)->filter(function ($user) use ($request) {
-        if ($request->filled('role') && strtolower($user['role']) !== strtolower($request->query('role'))) {
-            return false;
-        }
-        if ($request->filled('q')) {
-            $q = strtolower($request->query('q'));
-            if (! str_contains(strtolower($user['name'].' '.$user['email'].' '.$user['campus_id']), $q)) {
-                return false;
-            }
-        }
-        return true;
-    })->values()->all();
+    $usersQuery = User::query()
+        ->select([
+            'id',
+            'name',
+            'email',
+            'campus_id',
+            'department',
+            'phone',
+            'role',
+            'email_verified_at',
+        ])
+        ->withCount('claims')
+        ->selectSub(
+            Item::query()
+                ->selectRaw('COUNT(*)')
+                ->whereColumn('items.user_id', 'users.id'),
+            'reports_count'
+        );
+
+    if (! empty($filters['role'])) {
+        $usersQuery->where('role', strtolower($filters['role']));
+    }
+
+    if (! empty($filters['q'])) {
+        $search = strtolower($filters['q']);
+        $usersQuery->where(function ($query) use ($search) {
+            $query->whereRaw('LOWER(name) LIKE ?', ["%{$search}%"])
+                ->orWhereRaw('LOWER(email) LIKE ?', ["%{$search}%"])
+                ->orWhereRaw('LOWER(campus_id) LIKE ?', ["%{$search}%"]);
+        });
+    }
+
+    $users = $usersQuery->orderBy('name')->get();
 
     return view('admin.users.index', [
         'users' => $users,
     ]);
-})->name('admin.users.index');
+})->middleware(['auth', 'can:accessUserManagement', 'email.verified.when.required'])->name('admin.users.index');
+
+if (app()->environment('local')) {
+    Route::get('/admin/local-email-links', LocalEmailLinksController::class)
+        ->middleware(['auth', 'can:accessUserManagement'])
+        ->name('admin.local-email-links');
+}

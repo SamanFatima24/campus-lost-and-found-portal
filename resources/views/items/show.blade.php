@@ -126,7 +126,7 @@
                         <div class="mt-3 space-y-2 text-xs text-slate-600">
                             <p><strong class="text-slate-800">Desk Location:</strong> {{ $item['desk_location'] ?? 'Student Union, Room 104' }}</p>
                             <p><strong class="text-slate-800">Desk Hours:</strong> Mon–Sat, 8:00 AM – 6:00 PM</p>
-                            <p><strong class="text-slate-800">Open Claims on Item:</strong> {{ $item['claims_count'] ?? 1 }}</p>
+                            <p><strong class="text-slate-800">Open Claims on Item:</strong> {{ $item['claims_count'] ?? 0 }}</p>
                         </div>
                     </div>
                 </div>

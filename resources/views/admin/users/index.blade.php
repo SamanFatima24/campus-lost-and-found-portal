@@ -42,33 +42,37 @@
                         <th class="px-6 py-3.5">Campus ID</th>
                         <th class="px-6 py-3.5">Role</th>
                         <th class="px-6 py-3.5">Reports / Claims</th>
-                        <th class="px-6 py-3.5">Status</th>
+                        <th class="px-6 py-3.5">Email Verification</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                     @forelse ($users as $user)
                         <tr class="hover:bg-slate-50/70">
                             <td class="px-6 py-4">
-                                <p class="font-semibold text-slate-900">{{ $user['name'] }}</p>
-                                <p class="text-xs text-slate-500">{{ $user['email'] }}</p>
+                                <p class="font-semibold text-slate-900">{{ $user->name }}</p>
+                                <p class="text-xs text-slate-500">{{ $user->email }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ $user->department ?: 'Department not provided' }}</p>
+                                <p class="text-xs text-slate-500">{{ $user->phone ?: 'Phone not provided' }}</p>
                             </td>
-                            <td class="px-6 py-4 font-mono text-xs text-slate-700">{{ $user['campus_id'] }}</td>
+                            <td class="px-6 py-4 font-mono text-xs text-slate-700">{{ $user->campus_id ?: '—' }}</td>
                             <td class="px-6 py-4">
-                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $user['role'] === 'Admin' ? 'bg-smiu-maroon-100 text-smiu-maroon-800' : 'bg-slate-100 text-slate-700' }}">
-                                    {{ $user['role'] }}
+                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $user->role === 'admin' ? 'bg-smiu-maroon-100 text-smiu-maroon-800' : 'bg-slate-100 text-slate-700' }}">
+                                    {{ ucfirst($user->role) }}
                                 </span>
                             </td>
                             <td class="px-6 py-4 text-xs text-slate-600 tabular-nums">
-                                {{ $user['reports'] }} reports • {{ $user['claims'] }} claims
+                                {{ $user->reports_count }} reports • {{ $user->claims_count }} claims
                             </td>
                             <td class="px-6 py-4">
-                                <x-status-badge status="active" />
+                                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $user->email_verified_at ? 'bg-heritage-green-50 text-heritage-green-700' : 'bg-amber-50 text-amber-800' }}">
+                                    {{ $user->email_verified_at ? 'Verified' : 'Unverified' }}
+                                </span>
                             </td>
                         </tr>
                     @empty
                         <tr>
                             <td colspan="5" class="px-6 py-12 text-center text-sm text-slate-500">
-                                No campus users match your search filter.
+                                No campus users match the current filters.
                             </td>
                         </tr>
                     @endforelse

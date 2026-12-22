@@ -12,7 +12,7 @@
         <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900">My Ownership Claims</h1>
-                <p class="mt-1 text-sm text-slate-600">Monitor verification status, reviewer notes, and approved pickup passes.</p>
+                <p class="mt-1 text-sm text-slate-600">Monitor the current status of claims you have submitted.</p>
             </div>
             <a href="{{ route('items.index', ['type' => 'found']) }}" class="btn-primary text-xs">Browse Found Items</a>
         </div>
@@ -33,46 +33,41 @@
             </div>
 
             <div class="space-y-4">
-                @foreach ($myClaims as $claim)
-                    <article data-filter-status="{{ $claim['status'] }}" class="card p-6">
-                        <div class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
+                @forelse ($claims as $claim)
+                    @php
+                        $filterStatus = in_array($claim->status, ['pending', 'under_review']) ? 'pending' : $claim->status;
+                    @endphp
+                    <article data-filter-status="{{ $filterStatus }}" class="card p-6">
+                        <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                             <div>
                                 <div class="flex flex-wrap items-center gap-2.5">
-                                    <span class="font-mono text-xs font-semibold text-slate-500">{{ $claim['claim_ref'] }}</span>
-                                    <x-status-badge :status="$claim['status']" />
+                                    <span class="font-mono text-xs font-semibold text-slate-500">{{ $claim->claim_ref }}</span>
+                                    <x-status-badge :status="$claim->status" />
                                 </div>
                                 <h2 class="mt-2 text-lg font-bold text-slate-900">
-                                    <a href="{{ route('items.show', $claim['item_id']) }}" class="hover:text-smiu-maroon-700">{{ $claim['item_title'] }}</a>
+                                    {{ $claim->item?->title ?? 'Item unavailable' }}
                                 </h2>
-                                <p class="mt-0.5 text-xs text-slate-500">Item Ref: {{ $claim['item_ref'] }} • Submitted {{ $claim['submitted_at'] }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">
+                                    Item Ref: {{ $claim->item?->reference ?? 'Unavailable' }}
+                                    • Submitted {{ $claim->created_at?->format('M d, Y') }}
+                                </p>
+                                @if ($claim->reviewer_decision === 'more_info')
+                                    <p class="mt-1 text-xs font-semibold text-amber-700">Staff requested additional information.</p>
+                                @endif
                             </div>
-
-                            @if ($claim['status'] === 'approved' && !empty($claim['pickup_code']))
-                                <div class="rounded-xl border border-heritage-green-200 bg-heritage-green-50 px-4 py-3 text-left sm:text-right">
-                                    <p class="text-[11px] font-semibold tracking-wider text-heritage-green-800 uppercase">Pickup Pass Code</p>
-                                    <div class="mt-1 flex items-center gap-2 sm:justify-end">
-                                        <span class="font-mono text-lg font-bold text-heritage-green-950">{{ $claim['pickup_code'] }}</span>
-                                        <button type="button" data-copy-text="{{ $claim['pickup_code'] }}" class="rounded-md bg-white px-2 py-0.5 text-[11px] font-semibold text-heritage-green-700 ring-1 ring-heritage-green-200 hover:bg-heritage-green-100">
-                                            <span data-copy-label>Copy</span>
-                                        </button>
-                                    </div>
-                                </div>
-                            @endif
-                        </div>
-
-                        <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                            <div>
-                                <p class="text-xs font-semibold text-slate-500 uppercase">Your Verification Summary</p>
-                                <p class="mt-1 text-sm text-slate-700">{{ $claim['proof_summary'] }}</p>
-                            </div>
-                            <div>
-                                <p class="text-xs font-semibold text-slate-500 uppercase">Reviewer Notes</p>
-                                <p class="mt-1 text-sm text-slate-700">{{ $claim['reviewer_note'] }}</p>
-                            </div>
+                            <a href="{{ route('backend.claims.show', $claim) }}" class="text-xs font-semibold text-smiu-maroon-700 hover:text-smiu-maroon-800">View claim details &rarr;</a>
                         </div>
                     </article>
-                @endforeach
+                @empty
+                    <x-empty-state title="No claims submitted" description="Browse found items to submit an ownership claim." />
+                @endforelse
             </div>
+
+            @if ($claims->hasPages())
+                <div class="mt-6">
+                    {{ $claims->links() }}
+                </div>
+            @endif
 
             <div data-filter-empty class="mt-4 hidden">
                 <x-empty-state title="No claims with this status" description="Select another filter tab or browse found items to submit a claim." />

@@ -108,6 +108,10 @@ function initModals() {
             const modalTitle = openBtn.getAttribute('data-modal-title');
             const modalSubtitle = openBtn.getAttribute('data-modal-subtitle');
             const categoryName = openBtn.getAttribute('data-category-name');
+            const categoryShort = openBtn.getAttribute('data-category-short');
+            const categoryUpdateUrl = openBtn.getAttribute('data-category-update-url');
+            const itemStatus = openBtn.getAttribute('data-item-status');
+            const itemStatusUrl = openBtn.getAttribute('data-item-status-url');
             const modal = document.getElementById(modalId);
             if (modal) {
                 if (modalTitle) {
@@ -122,6 +126,22 @@ function initModals() {
                 if (categoryName !== null) {
                     const catInput = modal.querySelector('#edit-cat-name');
                     if (catInput) catInput.value = categoryName;
+                }
+                if (categoryShort !== null) {
+                    const shortInput = modal.querySelector('#edit-cat-short');
+                    if (shortInput) shortInput.value = categoryShort;
+                }
+                if (categoryUpdateUrl !== null) {
+                    const editForm = modal.querySelector('#edit-category-form');
+                    if (editForm) editForm.action = categoryUpdateUrl;
+                }
+                if (itemStatus !== null) {
+                    const statusSelect = modal.querySelector('#moderation-item-status');
+                    if (statusSelect) statusSelect.value = itemStatus;
+                }
+                if (itemStatusUrl !== null) {
+                    const statusForm = modal.querySelector('#update-item-status-form');
+                    if (statusForm) statusForm.action = itemStatusUrl;
                 }
             }
             openModal(modalId);

@@ -52,7 +52,7 @@
                         </svg>
                         Claim Verification
                     </span>
-                    <span class="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-300">6</span>
+                    <span class="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-300">{{ $pendingClaimsCount }}</span>
                 </a>
 
                 <a href="{{ route('admin.items.index') }}"
@@ -75,13 +75,25 @@
                     Categories
                 </a>
 
-                <a href="{{ route('admin.users.index') }}"
-                   class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 font-medium transition {{ request()->routeIs('admin.users.*') ? 'bg-smiu-maroon-600 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white' }}">
-                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
-                    </svg>
-                    Users
-                </a>
+                @if (auth()->user()?->isAdmin())
+                    <a href="{{ route('admin.users.index') }}"
+                       class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 font-medium transition {{ request()->routeIs('admin.users.*') ? 'bg-smiu-maroon-600 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white' }}">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
+                        </svg>
+                        Users
+                    </a>
+                @endif
+
+                @if (app()->environment('local') && auth()->user()?->isAdmin())
+                    <a href="{{ route('admin.local-email-links') }}"
+                       class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 font-medium transition {{ request()->routeIs('admin.local-email-links') ? 'bg-smiu-maroon-600 text-white' : 'text-slate-300 hover:bg-slate-900 hover:text-white' }}">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 7.5v9a2.25 2.25 0 01-2.25 2.25H4.5a2.25 2.25 0 01-2.25-2.25v-9m19.5 0A2.25 2.25 0 0019.5 5.25h-15A2.25 2.25 0 002.25 7.5m19.5 0l-9.78 6.247a2.25 2.25 0 01-2.44 0L2.25 7.5" />
+                        </svg>
+                        Local Email Links
+                    </a>
+                @endif
             </nav>
 
             <div class="border-t border-slate-800 p-4 space-y-2">
@@ -90,9 +102,17 @@
                     <span>&rarr;</span>
                 </a>
                 <a href="{{ route('home') }}" class="flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-400 transition hover:bg-slate-900 hover:text-white">
-                    <span>Public Portal</span>
-                    <span>&nearr;</span>
+                    <span>Back to Website</span>
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                    </svg>
                 </a>
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-slate-400 transition hover:bg-slate-900 hover:text-white">
+                        Sign Out
+                    </button>
+                </form>
             </div>
         </aside>
 
@@ -120,9 +140,9 @@
                         + Log Found Item
                     </a>
                     <div class="flex items-center gap-2.5 rounded-full border border-slate-200 bg-slate-50 py-1 pr-3 pl-1.5">
-                        <span class="flex h-7 w-7 items-center justify-center rounded-full bg-smiu-maroon-700 text-xs font-bold text-white">AD</span>
+                        <span class="flex h-7 w-7 items-center justify-center rounded-full bg-smiu-maroon-700 text-xs font-bold text-white">{{ strtoupper(substr(auth()->user()?->name ?? '', 0, 2)) }}</span>
                         <div class="hidden text-left sm:block">
-                            <p class="text-xs font-semibold text-slate-800">Campus Desk Admin</p>
+                            <p class="text-xs font-semibold text-slate-800">{{ auth()->user()?->name ?? '' }}</p>
                             <p class="text-[11px] text-slate-500">Security & Verification</p>
                         </div>
                     </div>
@@ -133,12 +153,21 @@
             <div id="admin-mobile-nav" class="hidden border-b border-slate-200 bg-slate-950 px-4 py-3 text-sm text-slate-200 lg:hidden">
                 <div class="grid grid-cols-2 gap-2">
                     <a href="{{ route('admin.dashboard') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.dashboard') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Overview</a>
-                    <a href="{{ route('admin.claims.index') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.claims.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Claim Queue (6)</a>
+                    <a href="{{ route('admin.claims.index') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.claims.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Claim Queue ({{ $pendingClaimsCount }})</a>
                     <a href="{{ route('admin.items.index') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.items.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Items Moderation</a>
                     <a href="{{ route('admin.categories.index') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.categories.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Categories</a>
-                    <a href="{{ route('admin.users.index') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.users.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Users</a>
-                    <a href="{{ route('home') }}" class="rounded-lg bg-slate-900 px-3 py-2 text-smiu-maroon-300">Public Portal</a>
+                    @if (auth()->user()?->isAdmin())
+                        <a href="{{ route('admin.users.index') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.users.*') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Users</a>
+                    @endif
+                    @if (app()->environment('local') && auth()->user()?->isAdmin())
+                        <a href="{{ route('admin.local-email-links') }}" class="rounded-lg px-3 py-2 {{ request()->routeIs('admin.local-email-links') ? 'bg-smiu-maroon-600 text-white' : 'bg-slate-900' }}">Local Email Links</a>
+                    @endif
+                    <a href="{{ route('home') }}" class="rounded-lg bg-slate-900 px-3 py-2 text-smiu-maroon-300">Back to Website</a>
                 </div>
+                <form action="{{ route('logout') }}" method="POST" class="mt-2">
+                    @csrf
+                    <button type="submit" class="w-full rounded-lg bg-slate-900 px-3 py-2 text-left text-slate-200">Sign Out</button>
+                </form>
             </div>
 
             <main class="flex-1 p-4 sm:p-6 lg:p-8">
