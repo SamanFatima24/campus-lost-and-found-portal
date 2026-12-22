@@ -6,9 +6,7 @@ class LocalEmailLinkReader
 {
     private const MAX_LOG_BYTES = 262144;
 
-    public function __construct(private readonly ?string $logPath = null)
-    {
-    }
+    public function __construct(private readonly ?string $logPath = null) {}
 
     public function latest(): array
     {
@@ -113,9 +111,7 @@ class LocalEmailLinkReader
             $parts = parse_url($url);
 
             if (! is_array($parts)
-                || strcasecmp($parts['host'] ?? '', $expectedUrl['host']) !== 0
-                || strcasecmp($parts['scheme'] ?? '', $expectedUrl['scheme']) !== 0
-                || ($parts['port'] ?? null) !== ($expectedUrl['port'] ?? null)) {
+                || ! $this->hasExpectedOrigin($parts, $expectedUrl)) {
                 continue;
             }
 
@@ -137,6 +133,26 @@ class LocalEmailLinkReader
         }
 
         return null;
+    }
+
+    private function hasExpectedOrigin(array $url, array $expectedUrl): bool
+    {
+        if (strcasecmp($url['scheme'] ?? '', $expectedUrl['scheme'] ?? '') !== 0
+            || ($url['port'] ?? null) !== ($expectedUrl['port'] ?? null)) {
+            return false;
+        }
+
+        $host = strtolower(trim($url['host'] ?? '', '[]'));
+        $expectedHost = strtolower(trim($expectedUrl['host'] ?? '', '[]'));
+
+        if ($host === $expectedHost) {
+            return true;
+        }
+
+        $loopbackHosts = ['localhost', '127.0.0.1', '::1'];
+
+        return in_array($host, $loopbackHosts, true)
+            && in_array($expectedHost, $loopbackHosts, true);
     }
 
     private function linkData(string $url, string $entry): array

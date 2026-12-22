@@ -62,6 +62,13 @@ class LocalEmailLinksTest extends TestCase
         $admin = User::factory()->create(['email' => 'local.admin@example.com']);
         $admin->forceFill(['role' => User::ROLE_ADMIN])->save();
 
+        $configuredUrl = parse_url(config('app.url'));
+        $configuredOrigin = ($configuredUrl['scheme'] ?? 'http').'://'.($configuredUrl['host'] ?? 'localhost')
+            .(isset($configuredUrl['port']) ? ':'.$configuredUrl['port'] : '');
+        $requestOrigin = ($configuredUrl['scheme'] ?? 'http').'://127.0.0.1'
+            .(isset($configuredUrl['port']) ? ':'.$configuredUrl['port'] : '');
+        URL::forceRootUrl($requestOrigin);
+
         $oldVerificationUrl = URL::temporarySignedRoute(
             'verification.verify',
             now()->subMinutes(5),
@@ -81,12 +88,38 @@ class LocalEmailLinksTest extends TestCase
             'email' => $admin->email,
         ]);
 
+        URL::forceRootUrl($configuredOrigin);
+
+        $mailEntry = static function (string $timestamp, string $subject, string $url): string {
+            $htmlUrl = htmlspecialchars($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+            return implode("\n", [
+                "[{$timestamp}] local.DEBUG: From: no-reply@example.com",
+                'Subject: '.$subject,
+                'MIME-Version: 1.0',
+                'Content-Type: multipart/alternative; boundary="mail-boundary"',
+                '',
+                '--mail-boundary',
+                'Content-Type: text/plain; charset=utf-8',
+                'Content-Transfer-Encoding: quoted-printable',
+                '',
+                'Use this link to continue:',
+                $url,
+                '--mail-boundary',
+                'Content-Type: text/html; charset=utf-8',
+                'Content-Transfer-Encoding: quoted-printable',
+                '',
+                '<p><a href="'.$htmlUrl.'">Continue</a></p>',
+                '--mail-boundary--',
+            ]);
+        };
+
         $logContents = implode("\n", [
-            "[2026-12-22 16:00:00] local.DEBUG: From: no-reply@example.com\nSubject: Verify your email address\n{$oldVerificationUrl}",
-            "[2026-12-22 16:01:00] local.DEBUG: From: no-reply@example.com\nSubject: Reset your password\n{$oldResetUrl}",
-            "[2026-12-22 16:02:00] local.DEBUG: From: no-reply@example.com\nSubject: Verify your email address\n{$latestVerificationUrl}",
-            "[2026-12-22 16:03:00] local.DEBUG: From: no-reply@example.com\nSubject: Reset your password\n{$latestResetUrl}",
-            "[2026-12-22 16:04:00] local.ERROR: MAIL_LOG_SECRET and unrelated private log content",
+            $mailEntry('2026-12-22 16:00:00', 'Verify your email address', $oldVerificationUrl),
+            $mailEntry('2026-12-22 16:01:00', 'Reset your password', $oldResetUrl),
+            $mailEntry('2026-12-22 16:02:00', 'Verify your email address', $latestVerificationUrl),
+            $mailEntry('2026-12-22 16:03:00', 'Reset your password', $latestResetUrl),
+            '[2026-12-22 16:04:00] local.ERROR: MAIL_LOG_SECRET and unrelated private log content',
         ]);
 
         $path = tempnam(sys_get_temp_dir(), 'campustrace-mail-log-');
@@ -108,6 +141,78 @@ class LocalEmailLinksTest extends TestCase
                 ->assertDontSee(e($oldResetUrl), false)
                 ->assertDontSee('MAIL_LOG_SECRET')
                 ->assertDontSee('From: no-reply@example.com');
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_reader_extracts_html_encoded_links_from_multiline_mail_log_entries(): void
+    {
+        config(['mail.default' => 'log']);
+
+        $user = User::factory()->create(['email' => 'local.admin@example.com']);
+        $verificationUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(30),
+            ['id' => $user->id, 'hash' => sha1($user->email)]
+        );
+        $resetUrl = route('password.reset', [
+            'token' => 'encoded-reset-token',
+            'email' => $user->email,
+        ]);
+
+        $logContents = implode("\n", [
+            '[2026-12-22 16:10:00] local.DEBUG: From: no-reply@example.com',
+            'Subject: Verify your email address',
+            'MIME-Version: 1.0',
+            'Content-Type: multipart/alternative; boundary="verify-boundary"',
+            '--verify-boundary',
+            'Content-Type: text/html; charset=utf-8',
+            'Content-Transfer-Encoding: quoted-printable',
+            '<a href="'.htmlspecialchars($verificationUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8').'">Verify</a>',
+            '--verify-boundary--',
+            '[2026-12-22 16:11:00] local.DEBUG: From: no-reply@example.com',
+            'Subject: Reset your password',
+            'MIME-Version: 1.0',
+            'Content-Type: multipart/alternative; boundary="reset-boundary"',
+            '--reset-boundary',
+            'Content-Type: text/html; charset=utf-8',
+            'Content-Transfer-Encoding: quoted-printable',
+            '<a href="'.htmlspecialchars($resetUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8').'">Reset</a>',
+            '--reset-boundary--',
+        ]);
+
+        $path = tempnam(sys_get_temp_dir(), 'campustrace-mail-log-');
+        file_put_contents($path, $logContents);
+
+        try {
+            $result = (new LocalEmailLinkReader($path))->latest();
+
+            $this->assertSame($verificationUrl, $result['verificationLink']['url']);
+            $this->assertSame($resetUrl, $result['passwordResetLink']['url']);
+            $this->assertNull($result['statusMessage']);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_reader_rejects_verification_links_from_unrelated_hosts(): void
+    {
+        config(['mail.default' => 'log']);
+
+        $logContents = implode("\n", [
+            '[2026-12-22 16:12:00] local.DEBUG: From: no-reply@example.com',
+            'Subject: Verify your email address',
+            'http://mail.example/email/verify/1/'.str_repeat('a', 40).'?expires=1797960000&signature=example',
+        ]);
+        $path = tempnam(sys_get_temp_dir(), 'campustrace-mail-log-');
+        file_put_contents($path, $logContents);
+
+        try {
+            $result = (new LocalEmailLinkReader($path))->latest();
+
+            $this->assertNull($result['verificationLink']);
+            $this->assertNull($result['passwordResetLink']);
         } finally {
             unlink($path);
         }
