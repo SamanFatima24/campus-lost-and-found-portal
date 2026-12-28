@@ -169,6 +169,79 @@ class AdminItemsModerationTest extends TestCase
         $this->assertSame('open', $item->fresh()->status);
     }
 
+    public function test_staff_can_confirm_found_item_office_receipt_once(): void
+    {
+        $staff = $this->createUserWithRole(User::ROLE_STAFF);
+        $admin = $this->createUserWithRole(User::ROLE_ADMIN);
+        $category = $this->createCategory('Documents', 'documents');
+
+        foreach ([$staff, $admin] as $index => $reviewer) {
+            $item = $this->createItem($reviewer, $category, [
+                'reference' => 'ITM-RECEIPT-0'.($index + 1),
+                'type' => 'found',
+                'status' => 'open',
+            ]);
+
+            if ($index === 0) {
+                $this->actingAs($reviewer)
+                    ->get(route('admin.items.index'))
+                    ->assertOk()
+                    ->assertSee('Confirm Office Receipt');
+            }
+
+            $this->actingAs($reviewer)
+                ->post(route('admin.items.receipt.confirm', $item))
+                ->assertRedirect()
+                ->assertSessionHas('success', 'Physical Found item receipt recorded successfully.');
+
+            $this->assertNotNull($item->fresh()->received_at);
+            $this->assertSame($reviewer->id, $item->fresh()->received_by);
+            $this->assertSame('open', $item->fresh()->status);
+
+            if ($reviewer->isStaff()) {
+                $this->actingAs($reviewer)
+                    ->post(route('admin.items.receipt.confirm', $item))
+                    ->assertSessionHasErrors('receipt');
+            }
+        }
+    }
+
+    public function test_lost_reports_cannot_be_confirmed_as_received_found_items(): void
+    {
+        $staff = $this->createUserWithRole(User::ROLE_STAFF);
+        $category = $this->createCategory('Documents', 'lost-receipt-documents');
+        $item = $this->createItem($staff, $category, [
+            'reference' => 'ITM-LOST-RECEIPT-01',
+            'type' => 'lost',
+            'status' => 'open',
+        ]);
+
+        $this->actingAs($staff)
+            ->post(route('admin.items.receipt.confirm', $item))
+            ->assertSessionHasErrors('receipt');
+
+        $this->assertNull($item->fresh()->received_at);
+        $this->assertNull($item->fresh()->received_by);
+    }
+
+    public function test_students_cannot_confirm_found_item_office_receipt(): void
+    {
+        $student = User::factory()->create();
+        $category = $this->createCategory('Accessories', 'receipt-accessories');
+        $item = $this->createItem($student, $category, [
+            'reference' => 'ITM-RECEIPT-DENY-01',
+            'type' => 'found',
+            'status' => 'open',
+        ]);
+
+        $this->actingAs($student)
+            ->post(route('admin.items.receipt.confirm', $item))
+            ->assertForbidden();
+
+        $this->assertNull($item->fresh()->received_at);
+        $this->assertNull($item->fresh()->received_by);
+    }
+
     private function createUserWithRole(string $role, array $attributes = []): User
     {
         $user = User::factory()->create($attributes);

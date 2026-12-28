@@ -101,6 +101,28 @@ class ItemBackendTest extends TestCase
             ->assertSessionHas('success');
     }
 
+    public function test_found_item_submission_shows_office_drop_off_instructions(): void
+    {
+        $message = 'Found item report submitted successfully. Please submit the physical item to the University Lost and Found Office as soon as possible. University staff will keep it safe until its rightful owner claims it.';
+
+        $response = $this->actingAs($this->user)
+            ->post(route('items.store'), [
+                'type' => 'found',
+                'title' => 'Found blue notebook',
+                'category_id' => $this->category->slug,
+                'reported_date' => now()->toDateString(),
+                'location' => 'Central Library',
+                'description' => 'A blue notebook found near the entrance.',
+            ]);
+
+        $response->assertRedirect()
+            ->assertSessionHas('success', $message);
+
+        $this->get($response->headers->get('Location'))
+            ->assertOk()
+            ->assertSee($message);
+    }
+
     public function test_category_seeder_is_idempotent_and_preserves_existing_categories(): void
     {
         Category::create([

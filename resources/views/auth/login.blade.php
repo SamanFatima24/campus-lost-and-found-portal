@@ -81,14 +81,7 @@
             </button>
         </form>
 
-        <!-- Quick Preview Links -->
-        <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
-            <p class="font-semibold text-slate-800">Frontend Preview Shortcuts</p>
-            <div class="mt-2 flex flex-wrap gap-2">
-                <a href="{{ route('student.dashboard') }}" class="rounded-lg bg-white px-2.5 py-1.5 font-medium text-smiu-maroon-700 ring-1 ring-slate-200 hover:bg-smiu-maroon-50">Preview Student Dashboard &rarr;</a>
-                <a href="{{ route('admin.dashboard') }}" class="rounded-lg bg-white px-2.5 py-1.5 font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100">Preview Admin Desk &rarr;</a>
-            </div>
-        </div>
+      
 
         <p class="mt-6 text-center text-sm text-slate-600">
             New to CampusTrace?

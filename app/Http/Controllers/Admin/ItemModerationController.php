@@ -8,9 +8,11 @@ use App\Models\Item;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ItemModerationController extends Controller
@@ -39,10 +41,13 @@ class ItemModerationController extends Controller
                 'location',
                 'reported_date',
                 'image_path',
+                'received_at',
+                'received_by',
             ])
             ->with([
                 'category:id,name,slug',
                 'user:id,name',
+                'receiver:id,name',
             ]);
 
         if (! empty($filters['q'])) {
@@ -88,6 +93,8 @@ class ItemModerationController extends Controller
                     'date' => $item->reported_date?->format('M d, Y') ?? '—',
                     'reporter' => $item->user?->name ?? 'Unknown account',
                     'image' => $imageUrl,
+                    'received_at' => $item->received_at?->format('M d, Y \a\t h:i A'),
+                    'receiver' => $item->receiver?->name,
                 ];
             });
 
@@ -110,5 +117,33 @@ class ItemModerationController extends Controller
         $item->update(['status' => $validated['status']]);
 
         return back()->with('success', 'Item status updated successfully.');
+    }
+
+    public function confirmReceipt(Request $request, Item $item): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $item): void {
+            $lockedItem = Item::query()
+                ->lockForUpdate()
+                ->findOrFail($item->getKey());
+
+            if ($lockedItem->type !== 'found') {
+                throw ValidationException::withMessages([
+                    'receipt' => 'Only Found items can be received by the office.',
+                ]);
+            }
+
+            if ($lockedItem->received_at !== null) {
+                throw ValidationException::withMessages([
+                    'receipt' => 'This Found item has already been marked as received.',
+                ]);
+            }
+
+            $lockedItem->update([
+                'received_at' => now(),
+                'received_by' => $request->user()->id,
+            ]);
+        });
+
+        return back()->with('success', 'Physical Found item receipt recorded successfully.');
     }
 }
