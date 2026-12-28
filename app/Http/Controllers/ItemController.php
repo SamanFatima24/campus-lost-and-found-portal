@@ -251,7 +251,23 @@ class ItemController extends Controller
         }
 
         try {
-            $item->update($data);
+            DB::transaction(function () use ($item, $data): void {
+                $lockedItem = Item::query()
+                    ->lockForUpdate()
+                    ->findOrFail($item->getKey());
+
+                abort_unless(auth()->id() === $lockedItem->user_id, 403);
+
+                if ($data['status'] === 'returned'
+                    && $lockedItem->type === 'found'
+                    && $lockedItem->claims()
+                        ->where('status', ClaimStatusWorkflow::APPROVED)
+                        ->exists()) {
+                    abort(403, 'Approved claim items must be returned through the staff handover process.');
+                }
+
+                $lockedItem->update($data);
+            });
         } catch (\Throwable $exception) {
             if ($newImagePath) {
                 Storage::disk('public')->delete($newImagePath);

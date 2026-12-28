@@ -11,8 +11,8 @@ use App\Services\ClaimProofService;
 use App\Services\ClaimStatusWorkflow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -23,8 +23,7 @@ class ClaimController extends Controller
     public function __construct(
         private readonly ClaimProofService $proofService,
         private readonly ClaimStatusWorkflow $workflow,
-    ) {
-    }
+    ) {}
 
     public function create(Item $item)
     {
@@ -72,7 +71,7 @@ class ClaimController extends Controller
         }
 
         try {
-            $claim = DB::transaction(function () use ($request, $item, $user, $validated, $proofPath) {
+            $claim = DB::transaction(function () use ($item, $user, $validated, $proofPath) {
                 $lockedItem = Item::query()
                     ->lockForUpdate()
                     ->findOrFail($item->getKey());
@@ -167,7 +166,7 @@ class ClaimController extends Controller
 
     public function myClaims(Request $request)
     {
-        $claims = Claim::with('item:id,reference,title')
+        $claims = Claim::with('item:id,reference,title,status')
             ->where('user_id', $request->user()->id)
             ->latest()
             ->paginate(10);
@@ -204,6 +203,20 @@ class ClaimController extends Controller
         }
 
         $formatted = $this->formatClaimForDetail($claim);
+
+        if (Gate::allows('reviewClaims')) {
+            $formatted['handover_available'] = $claim->status === ClaimStatusWorkflow::APPROVED
+                && $claim->item?->type === 'found'
+                && $claim->item?->status === 'claimed';
+            $formatted['lost_reports'] = $formatted['handover_available']
+                ? Item::query()
+                    ->where('user_id', $claim->user_id)
+                    ->where('type', 'lost')
+                    ->where('status', 'open')
+                    ->orderBy('reported_date')
+                    ->get(['id', 'reference', 'title', 'reported_date'])
+                : collect();
+        }
 
         if (request()->routeIs('admin.claims.*')) {
             return view('admin.claims.show', ['claim' => $formatted]);
@@ -305,6 +318,61 @@ class ClaimController extends Controller
         }
 
         return back()->with('success', 'Claim decision recorded successfully.');
+    }
+
+    public function completeHandover(Request $request, Claim $claim)
+    {
+        $this->authorize('reviewClaims');
+        $validated = $request->validate([
+            'lost_report_id' => ['nullable', 'integer', 'exists:items,id'],
+        ]);
+
+        DB::transaction(function () use ($claim, $validated): void {
+            $lockedClaim = Claim::query()
+                ->lockForUpdate()
+                ->findOrFail($claim->getKey());
+
+            if ($lockedClaim->status !== ClaimStatusWorkflow::APPROVED) {
+                throw ValidationException::withMessages([
+                    'handover' => 'Only an approved claim can be handed over.',
+                ]);
+            }
+
+            $item = $lockedClaim->item()
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($item->type !== 'found' || $item->status !== 'claimed') {
+                throw ValidationException::withMessages([
+                    'handover' => 'This approved claim is no longer available for handover.',
+                ]);
+            }
+
+            $lostReport = null;
+
+            if (! empty($validated['lost_report_id'])) {
+                $lostReport = Item::query()
+                    ->lockForUpdate()
+                    ->whereKey($validated['lost_report_id'])
+                    ->where('user_id', $lockedClaim->user_id)
+                    ->where('type', 'lost')
+                    ->where('status', 'open')
+                    ->first();
+
+                if ($lostReport === null) {
+                    throw ValidationException::withMessages([
+                        'lost_report_id' => 'Select an open Lost report belonging to this claimant.',
+                    ]);
+                }
+            }
+
+            $item->update(['status' => 'returned']);
+            $lostReport?->update(['status' => 'returned']);
+        });
+
+        return redirect()
+            ->route('admin.claims.show', $claim)
+            ->with('success', 'Physical handover recorded successfully.');
     }
 
     public function proof(Claim $claim, string $proof): BinaryFileResponse

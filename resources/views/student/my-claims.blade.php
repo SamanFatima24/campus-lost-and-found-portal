@@ -51,6 +51,11 @@
                                     Item Ref: {{ $claim->item?->reference ?? 'Unavailable' }}
                                     • Submitted {{ $claim->created_at?->format('M d, Y') }}
                                 </p>
+                                @if ($claim->status === 'approved' && $claim->item?->status !== 'returned')
+                                    <p class="mt-3 rounded-lg border border-heritage-green-200 bg-heritage-green-50 p-3 text-sm text-heritage-green-900">
+                                        Your claim has been approved. Please contact the university Lost and Found office to collect your item. Bring your student ID for verification.
+                                    </p>
+                                @endif
                                 @if ($claim->reviewer_decision === 'more_info')
                                     <p class="mt-1 text-xs font-semibold text-amber-700">Staff requested additional information.</p>
                                 @endif
