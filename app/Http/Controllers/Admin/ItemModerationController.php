@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Item;
+use App\Services\ClaimStatusWorkflow;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ItemModerationController extends Controller
@@ -107,7 +110,23 @@ class ItemModerationController extends Controller
             'status' => ['required', Rule::in(self::STATUSES)],
         ]);
 
-        $item->update(['status' => $validated['status']]);
+        DB::transaction(function () use ($item, $validated): void {
+            $lockedItem = Item::query()
+                ->lockForUpdate()
+                ->findOrFail($item->getKey());
+
+            if ($validated['status'] === 'returned'
+                && $lockedItem->type === 'found'
+                && $lockedItem->claims()
+                    ->where('status', ClaimStatusWorkflow::APPROVED)
+                    ->exists()) {
+                throw ValidationException::withMessages([
+                    'status' => 'Complete the approved claim using the physical handover action.',
+                ]);
+            }
+
+            $lockedItem->update(['status' => $validated['status']]);
+        });
 
         return back()->with('success', 'Item status updated successfully.');
     }

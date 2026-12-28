@@ -33,6 +33,10 @@ Route::middleware('auth')->prefix('backend/claims')->group(function () {
         Route::post('/{claim}/decision', [ClaimController::class, 'recordDecision'])
             ->middleware('email.verified.when.required')
             ->name('backend.claims.decision');
+
+        Route::post('/{claim}/handover', [ClaimController::class, 'completeHandover'])
+            ->middleware('email.verified.when.required')
+            ->name('backend.claims.handover');
     });
 
     Route::get('/{claim}/proof/{proof}', [ClaimController::class, 'proof'])

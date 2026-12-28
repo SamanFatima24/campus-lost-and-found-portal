@@ -61,6 +61,25 @@ class AdminAuthorizationTest extends TestCase
         }
     }
 
+    public function test_admin_desk_navbar_link_is_only_visible_to_authorized_users(): void
+    {
+        $student = User::factory()->create();
+        $staff = $this->createUserWithRole(User::ROLE_STAFF);
+        $admin = $this->createUserWithRole(User::ROLE_ADMIN);
+
+        $this->actingAs($student)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertDontSee('Admin Desk');
+
+        foreach ([$staff, $admin] as $authorizedUser) {
+            $this->actingAs($authorizedUser)
+                ->get(route('home'))
+                ->assertOk()
+                ->assertSee('Admin Desk');
+        }
+    }
+
     private function adminRoutes(Claim $claim): array
     {
         return [

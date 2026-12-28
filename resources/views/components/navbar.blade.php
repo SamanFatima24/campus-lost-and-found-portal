@@ -36,10 +36,12 @@
                    class="rounded-lg px-3 py-2 text-sm font-medium transition {{ request()->routeIs('student.dashboard', 'student.my-items', 'student.my-claims', 'student.profile') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                     Student Portal
                 </a>
-                <a href="{{ route('admin.dashboard') }}"
-                   class="rounded-lg px-3 py-2 text-sm font-medium transition {{ request()->routeIs('admin.*') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
-                    Admin Desk
-                </a>
+                @can('accessAdmin')
+                    <a href="{{ route('admin.dashboard') }}"
+                       class="rounded-lg px-3 py-2 text-sm font-medium transition {{ request()->routeIs('admin.*') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                        Admin Desk
+                    </a>
+                @endcan
             </nav>
         </div>
 
@@ -131,7 +133,9 @@
             <a href="{{ route('items.index') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('items.index', 'items.show') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Browse Items</a>
             <a href="{{ route('items.create') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('items.create') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Report Lost / Found Item</a>
             <a href="{{ route('student.dashboard') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('student.*') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Student Portal</a>
-            <a href="{{ route('admin.dashboard') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('admin.*') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Admin Desk</a>
+            @can('accessAdmin')
+                <a href="{{ route('admin.dashboard') }}" class="block rounded-lg px-3 py-2 {{ request()->routeIs('admin.*') ? 'bg-smiu-maroon-50 text-smiu-maroon-700' : 'text-slate-700 hover:bg-slate-50' }}">Admin Desk</a>
+            @endcan
         </nav>
         <div class="mt-4 flex items-center gap-2 border-t border-slate-100 pt-4">
             @auth
