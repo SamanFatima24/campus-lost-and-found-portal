@@ -540,6 +540,10 @@ Route::patch('/admin/items/{item}/status', [ItemModerationController::class, 'up
     ->middleware(['auth', 'can:accessAdmin', 'email.verified.when.required'])
     ->name('admin.items.status.update');
 
+Route::post('/admin/items/{item}/receipt', [ItemModerationController::class, 'confirmReceipt'])
+    ->middleware(['auth', 'can:accessAdmin', 'email.verified.when.required'])
+    ->name('admin.items.receipt.confirm');
+
 Route::middleware(['auth', 'can:accessAdmin', 'email.verified.when.required'])
     ->prefix('admin/categories')
     ->name('admin.categories.')

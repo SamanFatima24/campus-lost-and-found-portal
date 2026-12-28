@@ -100,6 +100,22 @@
                                 <div class="inline-flex items-center gap-2">
                                     <a href="{{ route('items.show', $item['id']) }}" class="text-slate-600 hover:text-slate-900">View</a>
                                     <span class="text-slate-300">|</span>
+                                    @if ($item['type'] === 'found')
+                                        @if ($item['received_at'])
+                                            <span class="text-heritage-green-700">
+                                                Received at office
+                                                <span class="block font-normal text-slate-500">{{ $item['received_at'] }} by {{ $item['receiver'] }}</span>
+                                            </span>
+                                        @else
+                                            <form action="{{ route('admin.items.receipt.confirm', $item['id']) }}" method="POST" class="inline">
+                                                @csrf
+                                                <button type="submit" class="text-heritage-green-700 hover:text-heritage-green-800">
+                                                    Confirm Office Receipt
+                                                </button>
+                                            </form>
+                                            <span class="text-slate-300">|</span>
+                                        @endif
+                                    @endif
                                     <button type="button"
                                             data-modal-open="update-item-status-modal"
                                             data-modal-title="Update status: {{ $item['reference'] }}"

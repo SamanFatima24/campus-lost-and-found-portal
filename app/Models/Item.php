@@ -22,6 +22,8 @@ class Item extends Model
         'image_path',
         'verification_question',
         'verification_answer',
+        'received_at',
+        'received_by',
     ];
 
     protected function casts(): array
@@ -29,6 +31,7 @@ class Item extends Model
         return [
             'reported_date' => 'date',
             'verification_answer' => 'encrypted',
+            'received_at' => 'datetime',
         ];
     }
 
@@ -45,5 +48,10 @@ class Item extends Model
     public function claims(): HasMany
     {
         return $this->hasMany(Claim::class);
+    }
+
+    public function receiver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'received_by');
     }
 }

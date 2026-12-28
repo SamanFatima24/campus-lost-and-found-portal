@@ -165,9 +165,13 @@ class ItemController extends Controller
             throw $exception;
         }
 
+        $successMessage = $item->type === 'found'
+            ? 'Found item report submitted successfully. Please submit the physical item to the University Lost and Found Office as soon as possible. University staff will keep it safe until its rightful owner claims it.'
+            : 'Item reported successfully.';
+
         return redirect()
             ->route('items.show', $item->id)
-            ->with('success', 'Item reported successfully.');
+            ->with('success', $successMessage);
     }
 
     public function show(Item $item)
